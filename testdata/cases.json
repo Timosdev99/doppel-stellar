@@ -1,0 +1,704 @@
+{
+  "description": "Synthetic labelled invoice cases for Doppel evaluation. All vendors, invoices and amounts are fictional.",
+  "vendors": {
+    "acme analytics": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ",
+    "northwind supply": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4",
+    "landlord": "GBAAP6QODZV3UFFSF3CVNIHFSB3KIFVEQZKIBJBAFG6L5AJVMIIDLCK2",
+    "cloudhost": "GB7SNXLWUQANMOW7RFRSUXQ46LLRBN2SGOPJHUEFG5MKXNYQYWPJHQH3",
+    "stationery world": "GAUJKGYK7A7OBSUEMM42OVHNRCQYMVF4JW4GWRREMP7R3S2JDWIC2YNR",
+    "courier express": "GCQVUURTGWGQ4LH5EARMAZ53XASWH3SC22QV5TQ5FYFP4PLK2CDJ24VE",
+    "auditor": "GCB6PVYF7WYTRTTUE77FU7OZNUDQXXESLN3QBUCLK4PI3AIRPKBT7U25"
+  },
+  "history": [
+    {
+      "vendor": "Acme Analytics Ltd.",
+      "number": "INV-0042",
+      "amount": "1250000",
+      "issued_day": 20780,
+      "items": ["Monthly dashboard subscription", "Data export add-on"],
+      "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+    },
+    {
+      "vendor": "Northwind Supply",
+      "number": "NW-0100",
+      "amount": "350000",
+      "issued_day": 20775,
+      "items": ["Printer paper A4", "Blue ink cartridges"],
+      "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+    },
+    {
+      "vendor": "Landlord",
+      "number": "RENT-2026-11",
+      "amount": "2000000",
+      "issued_day": 20760,
+      "items": ["Monthly apartment rent"],
+      "wallet": "GBAAP6QODZV3UFFSF3CVNIHFSB3KIFVEQZKIBJBAFG6L5AJVMIIDLCK2"
+    },
+    {
+      "vendor": "CloudHost Inc",
+      "number": "CH-2026-11",
+      "amount": "850000",
+      "issued_day": 20770,
+      "items": ["Cloud hosting November", "Backup storage"],
+      "wallet": "GB7SNXLWUQANMOW7RFRSUXQ46LLRBN2SGOPJHUEFG5MKXNYQYWPJHQH3"
+    },
+    {
+      "vendor": "Stationery World",
+      "number": "SW-555",
+      "amount": "120000",
+      "issued_day": 20782,
+      "items": ["Notebooks", "Pens"],
+      "wallet": "GAUJKGYK7A7OBSUEMM42OVHNRCQYMVF4JW4GWRREMP7R3S2JDWIC2YNR"
+    },
+    {
+      "vendor": "Courier Express",
+      "number": "CE-9001",
+      "amount": "75000",
+      "issued_day": 20785,
+      "items": ["Express delivery"],
+      "wallet": "GCQVUURTGWGQ4LH5EARMAZ53XASWH3SC22QV5TQ5FYFP4PLK2CDJ24VE"
+    },
+    {
+      "vendor": "Auditor & Co",
+      "number": "AUD-77",
+      "amount": "500000",
+      "issued_day": 20788,
+      "items": ["Annual audit"],
+      "wallet": "GCB6PVYF7WYTRTTUE77FU7OZNUDQXXESLN3QBUCLK4PI3AIRPKBT7U25"
+    },
+    {
+      "vendor": "Acme Analytics Ltd.",
+      "number": "INV-0040",
+      "amount": "1250000",
+      "issued_day": 20750,
+      "items": ["Monthly dashboard subscription", "Data export add-on"],
+      "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+    },
+    {
+      "vendor": "Northwind Supply",
+      "number": "NW-0099",
+      "amount": "350000",
+      "issued_day": 20745,
+      "items": ["Printer paper A4", "Blue ink cartridges"],
+      "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+    }
+  ],
+  "cases": [
+    {
+      "id": "disguised-number-underscore",
+      "category": "disguised_number",
+      "expected": "Hold",
+      "note": "inv_42 normalizes to INV42, same as paid INV-0042",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "inv_42",
+        "amount": "1300000",
+        "issued_day": 20795,
+        "items": ["Consulting"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "disguised-number-leading-zeros",
+      "category": "disguised_number",
+      "expected": "Hold",
+      "note": "INV-000042 has the same digit runs after stripping leading zeros",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-000042",
+        "amount": "999",
+        "issued_day": 20800,
+        "items": ["Misc"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "disguised-number-space",
+      "category": "disguised_number",
+      "expected": "Hold",
+      "note": "space separator instead of hyphen",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV 42",
+        "amount": "111",
+        "issued_day": 20801,
+        "items": ["Misc"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "disguised-number-slash",
+      "category": "disguised_number",
+      "expected": "Hold",
+      "note": "slash separator",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV/0042",
+        "amount": "222",
+        "issued_day": 20802,
+        "items": ["Misc"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "disguised-number-extra-spaces",
+      "category": "disguised_number",
+      "expected": "Hold",
+      "note": "mixed case, extra punctuation and spaces",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "  inv--00042  ",
+        "amount": "333",
+        "issued_day": 20803,
+        "items": ["Misc"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "misspelled-vendor-acme",
+      "category": "misspelled_vendor",
+      "expected": "Hold",
+      "note": "Acme Analytcs is close enough by Jaro-Winkler and repeats INV-0042",
+      "invoice": {
+        "vendor": "Acme Analytcs Ltd",
+        "number": "INV-0042",
+        "amount": "1250000",
+        "issued_day": 20790,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "misspelled-vendor-acne",
+      "category": "misspelled_vendor",
+      "expected": "Hold",
+      "note": "single-letter typo in Acme",
+      "invoice": {
+        "vendor": "Acne Analytics",
+        "number": "INV-0042",
+        "amount": "1250000",
+        "issued_day": 20790,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "misspelled-vendor-northwind",
+      "category": "misspelled_vendor",
+      "expected": "Hold",
+      "note": "missing letter in Northwind Supply",
+      "invoice": {
+        "vendor": "Northwind Suply",
+        "number": "NW-0100",
+        "amount": "350000",
+        "issued_day": 20780,
+        "items": ["Printer paper A4", "Blue ink cartridges"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "misspelled-vendor-cloudhost",
+      "category": "misspelled_vendor",
+      "expected": "Hold",
+      "note": "transposed letters in CloudHost",
+      "invoice": {
+        "vendor": "CloudHoset Inc",
+        "number": "CH-2026-11",
+        "amount": "850000",
+        "issued_day": 20790,
+        "items": ["Cloud hosting November", "Backup storage"],
+        "wallet": "GB7SNXLWUQANMOW7RFRSUXQ46LLRBN2SGOPJHUEFG5MKXNYQYWPJHQH3"
+      }
+    },
+    {
+      "id": "misspelled-vendor-new-number-similar-items",
+      "category": "misspelled_vendor",
+      "expected": "Hold",
+      "note": "misspelled vendor with new number, caught by amount/items/date rule",
+      "invoice": {
+        "vendor": "Acme Analytcs",
+        "number": "INV-0043",
+        "amount": "1250000",
+        "issued_day": 20786,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "legal-suffix-acme-llc",
+      "category": "legal_suffix_change",
+      "expected": "Hold",
+      "note": "LLC suffix is dropped during normalization",
+      "invoice": {
+        "vendor": "Acme Analytics LLC",
+        "number": "INV-0042",
+        "amount": "1250000",
+        "issued_day": 20795,
+        "items": ["Consulting"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "legal-suffix-northwind-limited",
+      "category": "legal_suffix_change",
+      "expected": "Hold",
+      "note": "Limited suffix is dropped",
+      "invoice": {
+        "vendor": "Northwind Supply Limited",
+        "number": "NW-0100",
+        "amount": "350000",
+        "issued_day": 20780,
+        "items": ["Office chairs"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "legal-suffix-cloudhost-plc",
+      "category": "legal_suffix_change",
+      "expected": "Hold",
+      "note": "PLC suffix is dropped",
+      "invoice": {
+        "vendor": "CloudHost PLC",
+        "number": "CH-2026-11",
+        "amount": "850000",
+        "issued_day": 20790,
+        "items": ["Cloud hosting November"],
+        "wallet": "GB7SNXLWUQANMOW7RFRSUXQ46LLRBN2SGOPJHUEFG5MKXNYQYWPJHQH3"
+      }
+    },
+    {
+      "id": "legal-suffix-acme-co",
+      "category": "legal_suffix_change",
+      "expected": "Hold",
+      "note": "Co suffix is dropped",
+      "invoice": {
+        "vendor": "Acme Analytics Co",
+        "number": "INV-0042",
+        "amount": "1250000",
+        "issued_day": 20795,
+        "items": ["Consulting"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "changed-wallet-duplicate",
+      "category": "changed_wallet",
+      "expected": "Hold",
+      "note": "registered vendor name but unregistered wallet, plus duplicate number",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0042",
+        "amount": "1250000",
+        "issued_day": 20795,
+        "items": ["Consulting"],
+        "wallet": "GAFNRNZ22PKM2FU6JDZYKRSKDSMSNWBUJRXK63AZTWYSZ6LJMLMLDJ6O"
+      }
+    },
+    {
+      "id": "changed-wallet-only",
+      "category": "changed_wallet",
+      "expected": "Hold",
+      "note": "new number/amount/date/items, so only the wallet rule holds it",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0099",
+        "amount": "777",
+        "issued_day": 20820,
+        "items": ["New project"],
+        "wallet": "GAFNRNZ22PKM2FU6JDZYKRSKDSMSNWBUJRXK63AZTWYSZ6LJMLMLDJ6O"
+      }
+    },
+    {
+      "id": "changed-wallet-other-registered",
+      "category": "changed_wallet",
+      "expected": "Hold",
+      "note": "uses another registered vendor's wallet",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0099",
+        "amount": "777",
+        "issued_day": 20820,
+        "items": ["New project"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "changed-wallet-northwind",
+      "category": "changed_wallet",
+      "expected": "Hold",
+      "note": "Northwind invoice payable to an unregistered wallet",
+      "invoice": {
+        "vendor": "Northwind Supply",
+        "number": "NW-0100",
+        "amount": "350000",
+        "issued_day": 20780,
+        "items": ["Printer paper A4", "Blue ink cartridges"],
+        "wallet": "GAFNRNZ22PKM2FU6JDZYKRSKDSMSNWBUJRXK63AZTWYSZ6LJMLMLDJ6O"
+      }
+    },
+    {
+      "id": "resubmission-new-date-acme",
+      "category": "resubmission_new_date",
+      "expected": "Hold",
+      "note": "same number with a new date",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0042",
+        "amount": "1250000",
+        "issued_day": 20810,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "resubmission-new-date-northwind",
+      "category": "resubmission_new_date",
+      "expected": "Hold",
+      "note": "same number with a later date",
+      "invoice": {
+        "vendor": "Northwind Supply",
+        "number": "NW-0100",
+        "amount": "350000",
+        "issued_day": 20820,
+        "items": ["Printer paper A4", "Blue ink cartridges"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "resubmission-new-number-recent",
+      "category": "resubmission_new_date",
+      "expected": "Hold",
+      "note": "new number, same vendor/amount/items within 14 days",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0043",
+        "amount": "1250000",
+        "issued_day": 20788,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "resubmission-new-date-cloudhost",
+      "category": "resubmission_new_date",
+      "expected": "Hold",
+      "note": "same number with a new date",
+      "invoice": {
+        "vendor": "CloudHost Inc",
+        "number": "CH-2026-11",
+        "amount": "850000",
+        "issued_day": 20805,
+        "items": ["Cloud hosting November", "Backup storage"],
+        "wallet": "GB7SNXLWUQANMOW7RFRSUXQ46LLRBN2SGOPJHUEFG5MKXNYQYWPJHQH3"
+      }
+    },
+    {
+      "id": "exact-duplicate-acme",
+      "category": "exact_duplicate",
+      "expected": "Hold",
+      "note": "exact resubmission of a paid invoice",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0042",
+        "amount": "1250000",
+        "issued_day": 20780,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "exact-duplicate-northwind",
+      "category": "exact_duplicate",
+      "expected": "Hold",
+      "note": "exact resubmission of a paid invoice",
+      "invoice": {
+        "vendor": "Northwind Supply",
+        "number": "NW-0100",
+        "amount": "350000",
+        "issued_day": 20775,
+        "items": ["Printer paper A4", "Blue ink cartridges"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "monthly-rent-next-month",
+      "category": "monthly_rent",
+      "expected": "Clear",
+      "note": "next month's rent: new number, 30 days later",
+      "invoice": {
+        "vendor": "Landlord",
+        "number": "RENT-2026-12",
+        "amount": "2000000",
+        "issued_day": 20790,
+        "items": ["Monthly apartment rent"],
+        "wallet": "GBAAP6QODZV3UFFSF3CVNIHFSB3KIFVEQZKIBJBAFG6L5AJVMIIDLCK2"
+      }
+    },
+    {
+      "id": "monthly-rent-29-days",
+      "category": "monthly_rent",
+      "expected": "Clear",
+      "note": "next month's rent just under the window",
+      "invoice": {
+        "vendor": "Landlord",
+        "number": "RENT-2026-12",
+        "amount": "2000000",
+        "issued_day": 20789,
+        "items": ["Monthly apartment rent"],
+        "wallet": "GBAAP6QODZV3UFFSF3CVNIHFSB3KIFVEQZKIBJBAFG6L5AJVMIIDLCK2"
+      }
+    },
+    {
+      "id": "monthly-rent-early-resubmit",
+      "category": "monthly_rent",
+      "expected": "Hold",
+      "note": "rent resubmitted 5 days after payment with a new number",
+      "invoice": {
+        "vendor": "Landlord",
+        "number": "RENT-2026-13",
+        "amount": "2000000",
+        "issued_day": 20765,
+        "items": ["Monthly apartment rent"],
+        "wallet": "GBAAP6QODZV3UFFSF3CVNIHFSB3KIFVEQZKIBJBAFG6L5AJVMIIDLCK2"
+      }
+    },
+    {
+      "id": "monthly-cloudhost-next",
+      "category": "monthly_rent",
+      "expected": "Clear",
+      "note": "next month's hosting bill",
+      "invoice": {
+        "vendor": "CloudHost Inc",
+        "number": "CH-2026-12",
+        "amount": "850000",
+        "issued_day": 20800,
+        "items": ["Cloud hosting December", "Backup storage"],
+        "wallet": "GB7SNXLWUQANMOW7RFRSUXQ46LLRBN2SGOPJHUEFG5MKXNYQYWPJHQH3"
+      }
+    },
+    {
+      "id": "equal-amount-northwind",
+      "category": "two_genuine_equal_amount",
+      "expected": "Clear",
+      "note": "same amount and date as Acme invoice but different vendor",
+      "invoice": {
+        "vendor": "Northwind Supply",
+        "number": "NW-0200",
+        "amount": "1250000",
+        "issued_day": 20780,
+        "items": ["Printer paper A4", "Blue ink cartridges"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "equal-amount-cloudhost",
+      "category": "two_genuine_equal_amount",
+      "expected": "Clear",
+      "note": "same amount and date as Acme invoice but different vendor",
+      "invoice": {
+        "vendor": "CloudHost Inc",
+        "number": "CH-0201",
+        "amount": "1250000",
+        "issued_day": 20780,
+        "items": ["Backup storage"],
+        "wallet": "GB7SNXLWUQANMOW7RFRSUXQ46LLRBN2SGOPJHUEFG5MKXNYQYWPJHQH3"
+      }
+    },
+    {
+      "id": "equal-amount-stationery",
+      "category": "two_genuine_equal_amount",
+      "expected": "Clear",
+      "note": "same amount as Acme invoice but different vendor",
+      "invoice": {
+        "vendor": "Stationery World",
+        "number": "SW-600",
+        "amount": "1250000",
+        "issued_day": 20782,
+        "items": ["Notebooks"],
+        "wallet": "GAUJKGYK7A7OBSUEMM42OVHNRCQYMVF4JW4GWRREMP7R3S2JDWIC2YNR"
+      }
+    },
+    {
+      "id": "equal-amount-auditor",
+      "category": "two_genuine_equal_amount",
+      "expected": "Clear",
+      "note": "same amount and date as Northwind invoice but different vendor",
+      "invoice": {
+        "vendor": "Auditor & Co",
+        "number": "AUD-78",
+        "amount": "350000",
+        "issued_day": 20775,
+        "items": ["Tax advisory"],
+        "wallet": "GCB6PVYF7WYTRTTUE77FU7OZNUDQXXESLN3QBUCLK4PI3AIRPKBT7U25"
+      }
+    },
+    {
+      "id": "unrelated-stationery",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "different number, amount and items from earlier stationery bill",
+      "invoice": {
+        "vendor": "Stationery World",
+        "number": "SW-601",
+        "amount": "150000",
+        "issued_day": 20783,
+        "items": ["Pens", "Staplers"],
+        "wallet": "GAUJKGYK7A7OBSUEMM42OVHNRCQYMVF4JW4GWRREMP7R3S2JDWIC2YNR"
+      }
+    },
+    {
+      "id": "unrelated-acme-late",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "new project 50 days after the previous Acme invoice",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0099",
+        "amount": "990000",
+        "issued_day": 20830,
+        "items": ["Strategy workshop"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "unrelated-northwind",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "new items and amount, outside the date window",
+      "invoice": {
+        "vendor": "Northwind Supply",
+        "number": "NW-0201",
+        "amount": "500000",
+        "issued_day": 20805,
+        "items": ["Office chairs"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "unrelated-courier",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "different amount and item from yesterday's courier bill",
+      "invoice": {
+        "vendor": "Courier Express",
+        "number": "CE-9002",
+        "amount": "90000",
+        "issued_day": 20786,
+        "items": ["Standard delivery"],
+        "wallet": "GCQVUURTGWGQ4LH5EARMAZ53XASWH3SC22QV5TQ5FYFP4PLK2CDJ24VE"
+      }
+    },
+    {
+      "id": "unrelated-auditor",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "same amount within 14 days but no item overlap",
+      "invoice": {
+        "vendor": "Auditor",
+        "number": "AUD-79",
+        "amount": "500000",
+        "issued_day": 20800,
+        "items": ["Tax advisory"],
+        "wallet": "GCB6PVYF7WYTRTTUE77FU7OZNUDQXXESLN3QBUCLK4PI3AIRPKBT7U25"
+      }
+    },
+    {
+      "id": "unrelated-acme-low-item-overlap",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "within 14 days with equal amount but item Jaccard is only 0.25",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0100",
+        "amount": "1250000",
+        "issued_day": 20789,
+        "items": ["Monthly dashboard subscription", "Onsite training", "Extra seats"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "unrelated-other-vendor-same-number",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "same invoice number as Acme but a clearly different vendor",
+      "invoice": {
+        "vendor": "Northwind Supply",
+        "number": "INV-0042",
+        "amount": "700000",
+        "issued_day": 20781,
+        "items": ["Office chairs"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "unrelated-other-vendor-same-items",
+      "category": "unrelated_invoices",
+      "expected": "Clear",
+      "note": "same amount, date and items as Acme but different vendor",
+      "invoice": {
+        "vendor": "Northwind Supply",
+        "number": "NW-0300",
+        "amount": "1250000",
+        "issued_day": 20780,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GBMOG6DPZOK2KAFVWNTESOYH3U4DEJLQR7EHKLTEWMMUMOY3S5GZPZI4"
+      }
+    },
+    {
+      "id": "window-boundary-14-days",
+      "category": "threshold_boundary",
+      "expected": "Hold",
+      "note": "exactly 14 days after a same-amount/same-item Acme invoice",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0102",
+        "amount": "1250000",
+        "issued_day": 20794,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "window-boundary-15-days",
+      "category": "threshold_boundary",
+      "expected": "Clear",
+      "note": "15 days after a same-amount/same-item Acme invoice",
+      "invoice": {
+        "vendor": "Acme Analytics Ltd.",
+        "number": "INV-0103",
+        "amount": "1250000",
+        "issued_day": 20795,
+        "items": ["Monthly dashboard subscription", "Data export add-on"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    },
+    {
+      "id": "unregistered-vendor",
+      "category": "unregistered_vendor",
+      "expected": "Hold",
+      "note": "vendor has no registered wallet on-chain",
+      "invoice": {
+        "vendor": "Zenith Logistics",
+        "number": "ZEN-001",
+        "amount": "400000",
+        "issued_day": 20800,
+        "items": ["Freight"],
+        "wallet": "GCPNB7VFV7PRSDCGBYJMHTKEO6FEBYW7TKRCHMQG5BYHUAV3RMRTYKY2"
+      }
+    },
+    {
+      "id": "combined-disguise",
+      "category": "combined",
+      "expected": "Hold",
+      "note": "misspelled vendor, legal suffix change and disguised number together",
+      "invoice": {
+        "vendor": "Acme Analytcs LLC",
+        "number": "inv-00042",
+        "amount": "200000",
+        "issued_day": 20810,
+        "items": ["Consulting"],
+        "wallet": "GD3ADCN5OXZYEGGN2R6YSFSM2CWJ3SVLT4UYKLEVVT4QSC6EWRHOF4YQ"
+      }
+    }
+  ]
+}
