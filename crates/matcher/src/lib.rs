@@ -58,37 +58,19 @@ impl VendorRegistry {
         self.vendors.get(vendor_id).map(String::as_str)
     }
 
-    pub fn contains_wallet(&self, wallet: &str) -> bool {
-        !wallet.is_empty() && self.vendors.values().any(|registered| registered == wallet)
-    }
-
     pub fn resolve(&self, invoice: &Invoice) -> Option<VendorMatch> {
         let normalized = normalize_vendor(&invoice.vendor);
-
-        if !normalized.is_empty() {
-            for (vendor_id, wallet) in &self.vendors {
-                if normalize_vendor(vendor_id) == normalized {
-                    return Some(VendorMatch {
-                        vendor_id: vendor_id.clone(),
-                        wallet: wallet.clone(),
-                    });
-                }
-            }
-        }
-
-        if !invoice.wallet.is_empty() {
-            for (vendor_id, wallet) in &self.vendors {
-                if wallet == &invoice.wallet {
-                    return Some(VendorMatch {
-                        vendor_id: vendor_id.clone(),
-                        wallet: wallet.clone(),
-                    });
-                }
-            }
-        }
-
         if normalized.is_empty() {
             return None;
+        }
+
+        for (vendor_id, wallet) in &self.vendors {
+            if normalize_vendor(vendor_id) == normalized {
+                return Some(VendorMatch {
+                    vendor_id: vendor_id.clone(),
+                    wallet: wallet.clone(),
+                });
+            }
         }
 
         let mut best: Option<(f64, &String, &String)> = None;
@@ -221,15 +203,8 @@ pub fn same_vendor(left: &Invoice, right: &Invoice, registry: &VendorRegistry) -
         return true;
     }
 
-    if !left.wallet.is_empty()
-        && left.wallet == right.wallet
-        && registry.contains_wallet(&left.wallet)
-    {
-        return true;
-    }
-
     match (registry.resolve(left), registry.resolve(right)) {
-        (Some(left_match), Some(right_match)) => left_match.wallet == right_match.wallet,
+        (Some(left_match), Some(right_match)) => left_match.vendor_id == right_match.vendor_id,
         _ => false,
     }
 }
@@ -256,14 +231,19 @@ pub fn invoice_hash_hex(invoice: &Invoice) -> String {
     hex::encode(invoice_hash(invoice))
 }
 
-pub fn evaluate(invoice: &Invoice, history: &[Invoice], registry: &VendorRegistry) -> Decision {
+pub fn evaluate(
+    invoice: &Invoice,
+    history: &[Invoice],
+    pending: &[Invoice],
+    registry: &VendorRegistry,
+) -> Decision {
     let mut reasons = Vec::new();
 
     match registry.resolve(invoice) {
         None => reasons.push(Reason {
             code: "vendor_not_registered".to_string(),
             message: format!(
-                "no registered wallet for vendor \"{}\" (normalized: \"{}\")",
+                "no registered vendor matches name \"{}\" (normalized: \"{}\")",
                 invoice.vendor,
                 normalize_vendor(&invoice.vendor)
             ),
@@ -287,7 +267,7 @@ pub fn evaluate(invoice: &Invoice, history: &[Invoice], registry: &VendorRegistr
 
     let number = normalize_number(&invoice.number);
 
-    for (index, earlier) in history.iter().enumerate() {
+    for (index, earlier) in history.iter().chain(pending.iter()).enumerate() {
         if !same_vendor(invoice, earlier, registry) {
             continue;
         }
@@ -406,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_vendors_by_exact_fuzzy_and_wallet() {
+    fn resolves_vendors_by_exact_and_fuzzy_name_only() {
         let reg = registry();
         let mut invoice = acme_invoice();
         assert_eq!(reg.resolve(&invoice).unwrap().vendor_id, "acme analytics");
@@ -416,7 +396,39 @@ mod tests {
 
         invoice.vendor = "Unknown Vendor".to_string();
         invoice.wallet = "GNORTH".to_string();
+        assert!(
+            reg.resolve(&invoice).is_none(),
+            "wallet must not identify a vendor when the name is unmatched"
+        );
+
+        let decision = evaluate(&invoice, &[], &[], &registry());
+        assert_eq!(decision.verdict, Verdict::Hold);
+        assert_eq!(decision.reasons.len(), 1);
+        assert_eq!(decision.reasons[0].code, "vendor_not_registered");
+
+        invoice.vendor = "Northwind Supply".to_string();
+        invoice.wallet = "GACME".to_string();
         assert_eq!(reg.resolve(&invoice).unwrap().vendor_id, "northwind supply");
+        let decision = evaluate(&invoice, &[], &[], &registry());
+        assert_eq!(decision.verdict, Verdict::Hold);
+        assert_eq!(decision.reasons.len(), 1);
+        assert_eq!(decision.reasons[0].code, "wallet_mismatch");
+    }
+
+    #[test]
+    fn same_vendor_does_not_use_wallet_to_identify_vendors() {
+        let reg = registry();
+        let left = Invoice {
+            vendor: "Unknown Vendor One".to_string(),
+            wallet: "GNORTH".to_string(),
+            ..acme_invoice()
+        };
+        let right = Invoice {
+            vendor: "Unrelated Vendor Two".to_string(),
+            wallet: "GNORTH".to_string(),
+            ..acme_invoice()
+        };
+        assert!(!same_vendor(&left, &right, &reg));
     }
 
     #[test]
@@ -426,7 +438,7 @@ mod tests {
             wallet: "GNEW".to_string(),
             ..acme_invoice()
         };
-        let decision = evaluate(&invoice, &[], &registry());
+        let decision = evaluate(&invoice, &[], &[], &registry());
         assert_eq!(decision.verdict, Verdict::Hold);
         assert_eq!(decision.reasons[0].code, "vendor_not_registered");
     }
@@ -441,7 +453,7 @@ mod tests {
             items: vec!["unrelated".to_string()],
             ..acme_invoice()
         };
-        let decision = evaluate(&invoice, &[], &registry());
+        let decision = evaluate(&invoice, &[], &[], &registry());
         assert_eq!(decision.verdict, Verdict::Hold);
         assert!(decision.reasons.iter().any(|r| r.code == "wallet_mismatch"));
     }
@@ -455,7 +467,7 @@ mod tests {
             items: vec!["different".to_string()],
             ..earlier.clone()
         };
-        let decision = evaluate(&invoice, &[earlier], &registry());
+        let decision = evaluate(&invoice, &[], &[earlier], &registry());
         assert_eq!(decision.verdict, Verdict::Hold);
         assert!(decision
             .reasons
@@ -472,12 +484,49 @@ mod tests {
             issued_day: 20_030,
             ..earlier.clone()
         };
-        let decision = evaluate(&invoice, &[earlier], &registry());
+        let decision = evaluate(&invoice, &[], &[earlier], &registry());
         assert_eq!(decision.verdict, Verdict::Hold);
         assert!(decision
             .reasons
             .iter()
             .any(|r| r.code == "duplicate_number"));
+    }
+
+    #[test]
+    fn holds_invoice_matching_pending_duplicate_number() {
+        let held = acme_invoice();
+        let invoice = Invoice {
+            number: "inv_42".to_string(),
+            issued_day: 20_030,
+            items: vec!["different".to_string()],
+            ..acme_invoice()
+        };
+        let decision = evaluate(&invoice, &[], &[held], &registry());
+        assert_eq!(decision.verdict, Verdict::Hold);
+        assert!(decision
+            .reasons
+            .iter()
+            .any(|r| r.code == "duplicate_number"));
+    }
+
+    #[test]
+    fn holds_invoice_matching_pending_similar_recent_invoice() {
+        let held = acme_invoice();
+        let invoice = Invoice {
+            number: "INV-0043".to_string(),
+            issued_day: 20_010,
+            items: vec![
+                "monthly dashboard subscription".to_string(),
+                "data export add-on".to_string(),
+            ],
+            ..acme_invoice()
+        };
+        let decision = evaluate(&invoice, &[], &[held], &registry());
+        assert_eq!(decision.verdict, Verdict::Hold);
+        assert!(decision
+            .reasons
+            .iter()
+            .any(|r| r.code == "similar_recent_invoice"));
     }
 
     #[test]
@@ -493,7 +542,7 @@ mod tests {
             ],
             ..earlier.clone()
         };
-        let decision = evaluate(&invoice, &[earlier], &registry());
+        let decision = evaluate(&invoice, &[], &[earlier], &registry());
         assert_eq!(decision.verdict, Verdict::Hold);
         assert!(decision
             .reasons
@@ -519,7 +568,7 @@ mod tests {
             items: vec!["Monthly apartment rent".to_string()],
             wallet: "GRENT".to_string(),
         };
-        let decision = evaluate(&invoice, &[earlier], &registry());
+        let decision = evaluate(&invoice, &[], &[earlier], &registry());
         assert_eq!(decision.verdict, Verdict::Clear);
         assert!(decision.reasons.is_empty());
     }
@@ -535,7 +584,7 @@ mod tests {
             wallet: "GNORTH".to_string(),
         };
         let invoice = acme_invoice();
-        let decision = evaluate(&invoice, &[earlier], &registry());
+        let decision = evaluate(&invoice, &[], &[earlier], &registry());
         assert_eq!(decision.verdict, Verdict::Clear);
     }
 

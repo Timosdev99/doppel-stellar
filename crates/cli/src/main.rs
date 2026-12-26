@@ -93,6 +93,8 @@ struct EvalData {
     description: Option<String>,
     vendors: VendorRegistry,
     history: Vec<Invoice>,
+    #[serde(default)]
+    pending: Vec<Invoice>,
     cases: Vec<EvalCase>,
 }
 
@@ -128,7 +130,8 @@ fn run() -> Result<()> {
             let invoice = read_invoice(&invoice)?;
             let history = load_history(&cli.history)?;
             let vendors = load_vendors(&cli.vendors)?;
-            let decision = evaluate(&invoice, &history, &vendors);
+            let pending = load_pending(&cli.pending)?;
+            let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
             print_decision(&decision);
         }
         Commands::Pay {
@@ -189,7 +192,8 @@ fn pay(
     let invoice = read_invoice(invoice_path)?;
     let mut history = load_history(history_path)?;
     let vendors = load_vendors(vendors_path)?;
-    let decision = evaluate(&invoice, &history, &vendors);
+    let mut pending = load_pending(pending_path)?;
+    let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
     print_decision(&decision);
 
     let vendor_id = match vendors.resolve(&invoice) {
@@ -245,7 +249,6 @@ fn pay(
             println!("Payment recorded in {}", history_path.display());
         }
         InvoiceStatus::Held => {
-            let mut pending = load_pending(pending_path)?;
             pending.insert(hash.clone(), PendingEntry { invoice, vendor_id });
             save_pending(pending_path, &pending)?;
             println!("Stored pending invoice {hash}; an approver must approve or reject it.");
@@ -466,14 +469,19 @@ fn eval(cases_path: &Path) -> Result<()> {
     let data: EvalData = serde_json::from_str(&raw)
         .with_context(|| format!("failed to parse {}", cases_path.display()))?;
 
-    let baseline_hashes: BTreeSet<String> = data.history.iter().map(invoice_hash_hex).collect();
+    let baseline_hashes: BTreeSet<String> = data
+        .history
+        .iter()
+        .chain(data.pending.iter())
+        .map(invoice_hash_hex)
+        .collect();
 
     let mut doppel = Tally::default();
     let mut baseline = Tally::default();
     let mut category_stats: BTreeMap<String, Tally> = BTreeMap::new();
 
     for case in &data.cases {
-        let decision = evaluate(&case.invoice, &data.history, &data.vendors);
+        let decision = evaluate(&case.invoice, &data.history, &data.pending, &data.vendors);
         let doppel_predicted = decision.verdict;
         let baseline_predicted = if baseline_hashes.contains(&invoice_hash_hex(&case.invoice)) {
             Verdict::Hold
@@ -590,6 +598,19 @@ impl Tally {
     }
 }
 
+fn evaluate_invoice(
+    invoice: &Invoice,
+    history: &[Invoice],
+    pending: &PendingMap,
+    vendors: &VendorRegistry,
+) -> Decision {
+    let pending_invoices: Vec<Invoice> = pending
+        .values()
+        .map(|entry| entry.invoice.clone())
+        .collect();
+    evaluate(invoice, history, &pending_invoices, vendors)
+}
+
 fn read_invoice(path: &Path) -> Result<Invoice> {
     let raw = fs::read_to_string(path)
         .with_context(|| format!("failed to read invoice {}", path.display()))?;
@@ -648,4 +669,55 @@ fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
     let mut encoded = serde_json::to_string_pretty(value)?;
     encoded.push('\n');
     fs::write(path, encoded).with_context(|| format!("failed to write {}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn registry() -> VendorRegistry {
+        let mut vendors = BTreeMap::new();
+        vendors.insert("acme analytics".to_string(), "GACME".to_string());
+        VendorRegistry::new(vendors)
+    }
+
+    fn acme_invoice() -> Invoice {
+        Invoice {
+            vendor: "Acme Analytics Ltd.".to_string(),
+            number: "INV-0042".to_string(),
+            amount: 1_250_000,
+            issued_day: 20_000,
+            items: vec![
+                "Monthly dashboard subscription".to_string(),
+                "Data export add-on".to_string(),
+            ],
+            wallet: "GACME".to_string(),
+        }
+    }
+
+    #[test]
+    fn evaluates_new_invoice_against_pending_held_invoices() {
+        let held = acme_invoice();
+        let candidate = Invoice {
+            number: "inv_42".to_string(),
+            issued_day: 20_030,
+            items: vec!["different".to_string()],
+            ..acme_invoice()
+        };
+        let mut pending = PendingMap::new();
+        pending.insert(
+            "held-hash".to_string(),
+            PendingEntry {
+                invoice: held,
+                vendor_id: "acme analytics".to_string(),
+            },
+        );
+
+        let decision = evaluate_invoice(&candidate, &[], &pending, &registry());
+        assert_eq!(decision.verdict, Verdict::Hold);
+        assert!(decision
+            .reasons
+            .iter()
+            .any(|reason| reason.code == "duplicate_number"));
+    }
 }

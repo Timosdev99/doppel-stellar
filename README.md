@@ -65,7 +65,7 @@ The scripts create and Friendbot-fund identities `doppel-operator`, `doppel-appr
 invoice JSON
    |
    v
-normalize + evaluate against paid history   (crates/matcher)
+normalize + evaluate vs paid history + pending held invoices  (crates/matcher)
    |
    +--> Clear --> hold=false --> Soroban escrow submit
    |                                |
@@ -79,8 +79,8 @@ normalize + evaluate against paid history   (crates/matcher)
                                                                    Paid     Rejected
 ```
 
-- **Matcher (`doppel-matcher`)** runs before payment. It resolves the vendor against the local registry and checks the invoice against paid history. Any match produces `Hold` with explicit reason codes.
-- **CLI (`doppel`)** inspects the verdict and calls the escrow contract. On-chain status is authoritative: history is only appended when the contract reports `Paid` (or when an approver approves a held entry).
+- **Matcher (`doppel-matcher`)** runs before payment. It resolves the vendor by name against the local registry and checks the invoice against paid history **and** pending held invoices. Any match produces `Hold` with explicit reason codes.
+- **CLI (`doppel`)** inspects the verdict and calls the escrow contract. On-chain status is authoritative: history is only appended when the contract reports `Paid` (or when an approver approves a held entry). Rejected invoices are removed from pending state.
 - **Escrow contract (`doppel-escrow`)** never trusts invoice text or an arbitrary payee address. It stores a 32-byte invoice hash, a vendor ID, and an amount; the payee wallet is always looked up from its on-chain vendor registry. It enforces the auto-pay cap itself, so even a clear verdict above the cap becomes `Held`.
 
 ### Invoice format
@@ -101,7 +101,7 @@ normalize + evaluate against paid history   (crates/matcher)
 - `wallet` is the vendor payout address proposed by the invoice.
 - `items` is a list of line-item descriptions.
 
-Local registry (`data/vendors.json`) maps canonical vendor IDs to registered wallet addresses:
+Local registry (`data/vendors.json`) maps canonical vendor IDs to registered wallet addresses. Vendor identity comes from the invoice vendor name only; the invoice wallet is checked against the registered wallet but never used to identify the vendor:
 
 ```json
 {
@@ -112,11 +112,12 @@ Local registry (`data/vendors.json`) maps canonical vendor IDs to registered wal
 
 ### Matching rules
 
-Vendor resolution precedence:
+Vendor resolution precedence (name only, never wallet):
 
 1. Exact match on normalized vendor name.
-2. Invoice wallet matches a registered vendor wallet.
-3. Best Jaro-Winkler score `>= 0.90` on normalized vendor names.
+2. Best Jaro-Winkler score `>= 0.90` on normalized vendor names.
+
+If no name matches, the invoice is held with `vendor_not_registered`. If the name matches but the invoice wallet differs from that vendor's registered wallet, the invoice is held with `wallet_mismatch`.
 
 Normalization:
 
@@ -124,18 +125,18 @@ Normalization:
 - Invoice numbers: uppercase, remove non-alphanumeric characters, strip leading zeros from each digit run before joining.
 - Item names: lowercase, split on non-alphanumeric characters, join with single spaces.
 - Item similarity is the Jaccard similarity of the normalized item sets; an empty union scores `0.0`.
-- Two invoices are considered the same vendor if normalized names are equal, Jaro-Winkler `>= 0.90`, they share the same registered wallet, or both resolve to the same registered wallet.
+- Two invoices are considered the same vendor if normalized names are equal, Jaro-Winkler `>= 0.90`, or both name-resolve to the same registered vendor ID. Wallet addresses are never used to identify vendors.
 
 An invoice is `Hold` if any rule fires:
 
 | Reason code | Rule |
 | --- | --- |
-| `vendor_not_registered` | Vendor cannot be resolved to a registered vendor ID |
+| `vendor_not_registered` | Vendor name cannot be resolved to a registered vendor ID (wallet is ignored) |
 | `wallet_mismatch` | Resolved vendor's invoice wallet differs from the registered wallet |
-| `duplicate_number` | Same vendor and same normalized number as a paid history invoice |
-| `similar_recent_invoice` | Same vendor, equal amount, item Jaccard `>= 0.60`, and `abs(issued_day difference) <= 14` |
+| `duplicate_number` | Same vendor and same normalized number as a paid history or pending held invoice |
+| `similar_recent_invoice` | Same vendor, equal amount, item Jaccard `>= 0.60`, and `abs(issued_day difference) <= 14` vs paid history or pending held invoice |
 
-`duplicate_number` takes precedence per earlier invoice and suppresses the similar-invoice check for that pair. A `Clear` verdict requires no reasons.
+Paid history and pending held invoices are scanned together (history first, then pending). `duplicate_number` takes precedence per earlier invoice and suppresses the similar-invoice check for that pair. A `Clear` verdict requires no reasons. Once a held invoice is rejected it is removed from pending and no longer participates in matching; an approved invoice moves into paid history.
 
 ### Invoice hash
 
@@ -165,14 +166,14 @@ Run the evaluation:
 cargo run --quiet -p doppel-cli -- eval
 ```
 
-Results on the current dataset:
+Results on the current dataset, rerun after the vendor-resolution and pending-history fixes:
 
 | System | Accuracy | Catches | Misses | True clears | False alarms |
 | --- | --- | --- | --- | --- | --- |
 | Doppel fuzzy matcher | **44/44** | 28/28 | 0 | 16/16 | 0 |
 | Exact-hash baseline | 18/44 | 2/28 | 26 | 16/16 | 0 |
 
-The exact-hash baseline only catches identical invoice hashes and misses all disguised variants. These numbers describe a small synthetic set made for this project; they are not a claim about production fraud rates.
+The synthetic set currently contains no pending entries, so the counts are unchanged by pending support. The eval loader also accepts an optional `pending` array and includes pending held invoices in both the Doppel evaluation and exact-hash baseline. The exact-hash baseline only catches identical invoice hashes and misses all disguised variants. These numbers describe a small synthetic set made for this project; they are not a claim about production fraud rates.
 
 ## Soroban escrow contract
 
@@ -236,7 +237,7 @@ cargo run --quiet -p doppel-cli -- reject <held-invoice-hash>
 cargo run --quiet -p doppel-cli -- approve <held-invoice-hash>
 ```
 
-`pay` reads `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK` (default `testnet`), and `DOPPEL_OPERATOR` (default `doppel-operator`). `approve` and `reject` read `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, and `DOPPEL_APPROVER` (default `doppel-approver`). Local file locations are configurable with `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, and `DOPPEL_PENDING` or the matching `--history`, `--vendors`, `--pending` flags. `STELLAR_BIN` can override the `stellar` executable name.
+`check` and `pay` evaluate against paid history and `data/pending.json` (held invoices); `reject` removes the entry from pending and `approve` moves it into history. `pay` reads `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK` (default `testnet`), and `DOPPEL_OPERATOR` (default `doppel-operator`). `approve` and `reject` read `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, and `DOPPEL_APPROVER` (default `doppel-approver`). Local file locations are configurable with `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, and `DOPPEL_PENDING` or the matching `--history`, `--vendors`, `--pending` flags. `STELLAR_BIN` can override the `stellar` executable name.
 
 `.env.example` documents the variables generated by the deployment scripts.
 
@@ -259,9 +260,9 @@ scripts/
 
 ## Testnet deployment
 
-Last verified on **2026-12-26** on Stellar Testnet using Stellar CLI 30.1.0.
+Last verified on **2026-12-26** on Stellar Testnet using Stellar CLI 30.1.0, after the vendor-resolution and pending-matching fixes.
 
-- Contract: [`CBPEKQPKW76HFXP65FTH3MN2PBSVCZ6BDJTUKU45AD4XYHGECZDJEI6E`](https://stellar.expert/explorer/testnet/contract/CBPEKQPKW76HFXP65FTH3MN2PBSVCZ6BDJTUKU45AD4XYHGECZDJEI6E)
+- Contract: [`CAIPJNOQZYEMCCRTJO2AU6WEGRKEBIDUHP2ODUUUUTBIONXE2XNPYECR`](https://stellar.expert/explorer/testnet/contract/CAIPJNOQZYEMCCRTJO2AU6WEGRKEBIDUHP2ODUUUUTBIONXE2XNPYECR)
 - Native XLM SAC: `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
 - Operator: `GD2DTQEDUSTJ2FWE2MH5UBZK3YIVMA7CYWTVKBQXOFYKUNAW3OGRR5HS`
 - Approver: `GDLPR3K4GKBUNBGJRLH6RLLBZ5POZRPPVOYNEFCB6LX4B3UEKGXRPGDO`
@@ -269,15 +270,15 @@ Last verified on **2026-12-26** on Stellar Testnet using Stellar CLI 30.1.0.
 
 | Action | Transaction |
 | --- | --- |
-| Deploy escrow contract | [`f2431b684edd392460f06cf4fd70602d49d3cd10fa39eaa48e2c1ae39da8479b`](https://stellar.expert/explorer/testnet/tx/f2431b684edd392460f06cf4fd70602d49d3cd10fa39eaa48e2c1ae39da8479b) |
-| Seed contract with 10 XLM (100,000,000 stroops) | [`da5f736d91fd4dd13a35f6f561802a757d3e668b5fc79ef6fa7bb63777ef53cc`](https://stellar.expert/explorer/testnet/tx/da5f736d91fd4dd13a35f6f561802a757d3e668b5fc79ef6fa7bb63777ef53cc) |
-| Register `acme analytics` wallet | [`8582455005bae2a0444adaa1191deea455f5d54b9987d8da9b9af6681b32a160`](https://stellar.expert/explorer/testnet/tx/8582455005bae2a0444adaa1191deea455f5d54b9987d8da9b9af6681b32a160) |
-| Register `northwind supply` wallet | [`51b905733b5a7fc1d9cfbc351dab7bc921cfa5dd2765a5f2098948e88f63ff97`](https://stellar.expert/explorer/testnet/tx/51b905733b5a7fc1d9cfbc351dab7bc921cfa5dd2765a5f2098948e88f63ff97) |
-| Demo: clean Acme invoice paid | [`c7447835fd20c0280141d03dff8dddf621d38f300d564d7c3cb655b3f20f2a36`](https://stellar.expert/explorer/testnet/tx/c7447835fd20c0280141d03dff8dddf621d38f300d564d7c3cb655b3f20f2a36) |
-| Demo: disguised duplicate held | [`ceeb7c35a286c2ed39127665c618e2131fa48d1ec5309bbac08ab3168be29b18`](https://stellar.expert/explorer/testnet/tx/ceeb7c35a286c2ed39127665c618e2131fa48d1ec5309bbac08ab3168be29b18) |
-| Demo: held duplicate rejected | [`c6b6bfccfab9ae14ce3a1f704c508dd6bc00cd7ed35587f9dbaf0d9c84ad54c6`](https://stellar.expert/explorer/testnet/tx/c6b6bfccfab9ae14ce3a1f704c508dd6bc00cd7ed35587f9dbaf0d9c84ad54c6) |
-| Demo: genuine Northwind invoice paid | [`b743a62547b5e72d6020d4213d3fe541432c6590b49cb3abffd4734207069a30`](https://stellar.expert/explorer/testnet/tx/b743a62547b5e72d6020d4213d3fe541432c6590b49cb3abffd4734207069a30) |
-| Demo: above-cap invoice held | [`ec0c76e1f55a81ff550919017dede3f83375a5e1792d428bb21f03f82391fe12`](https://stellar.expert/explorer/testnet/tx/ec0c76e1f55a81ff550919017dede3f83375a5e1792d428bb21f03f82391fe12) |
-| Demo: above-cap invoice approved and paid | [`644501ccdcd7a2f87af99addbf260a58efce1efc5da837bf0baa79e3220c30df`](https://stellar.expert/explorer/testnet/tx/644501ccdcd7a2f87af99addbf260a58efce1efc5da837bf0baa79e3220c30df) |
+| Deploy escrow contract | [`f3e896bcffc6fdba433aa447baf98b83b2e4ed129cf041ad692dc82c200a03c4`](https://stellar.expert/explorer/testnet/tx/f3e896bcffc6fdba433aa447baf98b83b2e4ed129cf041ad692dc82c200a03c4) |
+| Seed contract with 10 XLM (100,000,000 stroops) | [`388c0c8174f09fc2c38d06feceabe1bb7bec921fc0d2bd364d40eceac883bd27`](https://stellar.expert/explorer/testnet/tx/388c0c8174f09fc2c38d06feceabe1bb7bec921fc0d2bd364d40eceac883bd27) |
+| Register `acme analytics` wallet | [`37a8f0e612f977292768d4e3837776bd972ece75665bf5560bcb5ef0f71029b4`](https://stellar.expert/explorer/testnet/tx/37a8f0e612f977292768d4e3837776bd972ece75665bf5560bcb5ef0f71029b4) |
+| Register `northwind supply` wallet | [`f6841bc7428965f1440f8671ddf3ba8ec191187957778880378f4bacd0a96548`](https://stellar.expert/explorer/testnet/tx/f6841bc7428965f1440f8671ddf3ba8ec191187957778880378f4bacd0a96548) |
+| Demo: clean Acme invoice paid | [`ff68623890a2d63e0556d1a2418dbf8b067a85be7d2162d0df5806b70bc7d166`](https://stellar.expert/explorer/testnet/tx/ff68623890a2d63e0556d1a2418dbf8b067a85be7d2162d0df5806b70bc7d166) |
+| Demo: disguised duplicate held | [`f6ef85fcbaaf4051d29e5eec97068b55a1d02afb3a27725db09d1f15459deef1`](https://stellar.expert/explorer/testnet/tx/f6ef85fcbaaf4051d29e5eec97068b55a1d02afb3a27725db09d1f15459deef1) |
+| Demo: held duplicate rejected | [`6f410e82f445de1e681527030d44884dac40b7dcaf4fa16377b5958bd036b785`](https://stellar.expert/explorer/testnet/tx/6f410e82f445de1e681527030d44884dac40b7dcaf4fa16377b5958bd036b785) |
+| Demo: genuine Northwind invoice paid | [`3e2b042baf74eb27eb981ce63e89622fae9b32a689937e702ff8549d398845e6`](https://stellar.expert/explorer/testnet/tx/3e2b042baf74eb27eb981ce63e89622fae9b32a689937e702ff8549d398845e6) |
+| Demo: above-cap invoice held | [`0f054052190af51cbf58f9b702ccf3607520841a5cb0fe4662888f904a571623`](https://stellar.expert/explorer/testnet/tx/0f054052190af51cbf58f9b702ccf3607520841a5cb0fe4662888f904a571623) |
+| Demo: above-cap invoice approved and paid | [`409fbce36113f84979603fec829b1efa6e9f0c9abf5c13ddc43deded6a367980`](https://stellar.expert/explorer/testnet/tx/409fbce36113f84979603fec829b1efa6e9f0c9abf5c13ddc43deded6a367980) |
 
 These transaction links are also recorded locally in `data/deploy.log` (deployment setup) and printed by `scripts/demo.sh` (demo actions). Re-running the scripts deploys a fresh contract and produces new IDs and links.
