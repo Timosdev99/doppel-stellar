@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doppel — Invoice duplicate guard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6fb;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #5d6980;
+      --line: #dde3ee;
+      --accent: #2457d6;
+      --accent-dark: #183f9f;
+      --clear-bg: #e7f7ee;
+      --clear-ink: #11643a;
+      --clear-line: #b4e3c8;
+      --hold-bg: #fff4e5;
+      --hold-ink: #8a4b00;
+      --hold-line: #f2c98c;
+      --danger: #b42338;
+      --danger-bg: #fdecef;
+      --danger-line: #f3bdc7;
+      --diff-bg: #fff8d9;
+      --radius: 14px;
+      --shadow: 0 8px 28px rgba(23, 32, 51, 0.08);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45; }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .app { max-width: 1220px; margin: 0 auto; padding: 28px 20px 48px; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 2.1rem; letter-spacing: -0.04em; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; background: #eaf0ff; color: var(--accent-dark); border: 1px solid #cddcff; }
+    .badge.muted { background: #eef1f6; color: #44506a; border-color: var(--line); }
+    .badge.warn { background: var(--hold-bg); color: var(--hold-ink); border-color: var(--hold-line); }
+    .badge.hold { background: var(--hold-bg); color: var(--hold-ink); border-color: var(--hold-line); }
+    .notice { background: #edf3ff; border: 1px solid #cfdcff; border-radius: var(--radius); padding: 13px 16px; margin-bottom: 20px; color: #213b76; font-size: 0.93rem; }
+    .notice strong { color: #142c61; }
+    .contract-warning { background: var(--hold-bg); border: 1px solid var(--hold-line); color: var(--hold-ink); border-radius: var(--radius); padding: 11px 15px; margin-bottom: 16px; display: none; }
+    .contract-warning.visible { display: block; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 20px; align-items: start; }
+    .stack { display: grid; gap: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+    .card h2 { margin: 0 0 4px; font-size: 1.15rem; letter-spacing: -0.02em; }
+    .card h3 { margin: 18px 0 8px; font-size: 0.98rem; }
+    .card .hint { color: var(--muted); font-size: 0.88rem; margin: 0 0 14px; }
+    .form-grid { display: grid; gap: 12px; }
+    .row { display: grid; grid-template-columns: 1.1fr 1fr 0.9fr; gap: 10px; }
+    label.field { display: grid; gap: 5px; font-size: 0.85rem; font-weight: 700; color: #34415a; }
+    input, textarea, select { width: 100%; border: 1px solid #c9d2e2; border-radius: 9px; padding: 10px 11px; font: inherit; color: var(--ink); background: #fff; }
+    input:focus, textarea:focus { outline: 3px solid rgba(36, 87, 214, 0.18); border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 80px; }
+    .file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .file-label { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; background: #f8faff; font-size: 0.87rem; font-weight: 700; cursor: pointer; color: #2e3d5b; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
+    button.btn { border: 0; border-radius: 9px; padding: 10px 14px; font: inherit; font-weight: 750; cursor: pointer; background: var(--accent); color: #fff; }
+    button.btn:hover:not(:disabled) { background: var(--accent-dark); }
+    button.btn.secondary { background: #eef2fb; color: #233d7b; border: 1px solid #cbd9f8; }
+    button.btn.secondary:hover:not(:disabled) { background: #e2eafb; }
+    button.btn.danger { background: var(--danger); }
+    button.btn.danger:hover:not(:disabled) { background: #8e182b; }
+    button.btn.small { padding: 8px 11px; font-size: 0.86rem; }
+    button.btn:disabled { opacity: 0.55; cursor: wait; }
+    .flash { border-radius: 10px; padding: 11px 14px; margin-bottom: 16px; font-weight: 650; border: 1px solid var(--line); }
+    .flash.hidden { display: none; }
+    .flash.success { background: var(--clear-bg); color: var(--clear-ink); border-color: var(--clear-line); }
+    .flash.error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-line); }
+    .result-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; }
+    .verdict { display: inline-flex; align-items: center; border-radius: 999px; padding: 7px 13px; font-weight: 850; letter-spacing: 0.04em; font-size: 0.83rem; }
+    .verdict.clear { background: var(--clear-bg); color: var(--clear-ink); border: 1px solid var(--clear-line); }
+    .verdict.hold { background: var(--hold-bg); color: var(--hold-ink); border: 1px solid var(--hold-line); }
+    .result-title { margin: 0; font-size: 1.15rem; }
+    .empty { color: var(--muted); margin: 0; }
+    .muted { color: var(--muted); }
+    .reasons { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+    .reason-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fafbff; }
+    .reason-code { display: inline-block; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+    .reason-text { font-size: 0.94rem; }
+    .status-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #f8faff; }
+    .status-box strong { display: block; margin-bottom: 3px; }
+    .tx-hash { font-size: 0.8rem; word-break: break-all; color: var(--muted); margin-top: 6px; display: block; }
+    .compare-wrap { margin-top: 18px; display: grid; gap: 14px; }
+    .compare-meta { font-size: 0.86rem; color: var(--muted); margin-bottom: 7px; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .compare-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+    .compare-card h4 { margin: 0; padding: 8px 11px; background: #f3f6fc; font-size: 0.84rem; color: #3b4862; border-bottom: 1px solid var(--line); }
+    .compare-row { display: grid; gap: 2px; padding: 7px 11px; border-bottom: 1px solid #eef1f7; }
+    .compare-row:last-child { border-bottom: 0; }
+    .compare-row.diff { background: var(--diff-bg); }
+    .field-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 800; }
+    .field-value { font-size: 0.87rem; overflow-wrap: anywhere; }
+    .pending-list { display: grid; gap: 12px; }
+    .pending-item { border: 1px solid var(--line); border-radius: 11px; padding: 14px; background: #fffdf8; }
+    .pending-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 0.87rem; }
+    .meta-grid .meta-item { display: grid; gap: 1px; }
+    .meta-grid .meta-item.wide { grid-column: 1 / -1; }
+    .meta-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 800; }
+    .meta-value { overflow-wrap: anywhere; }
+    .hash-line { margin-top: 9px; padding: 7px 9px; background: #f4f6fb; border-radius: 8px; font-size: 0.78rem; word-break: break-all; color: #3c4961; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid #e8ecf4; vertical-align: top; overflow-wrap: anywhere; }
+    th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8faff; }
+    .table-wrap { max-height: 270px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 9px; }
+    .import-row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-top: 8px; }
+    details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fafbff; margin-top: 14px; }
+    summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+    details pre { margin: 10px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; background: #f1f4fa; border-radius: 8px; padding: 10px; }
+    .small { font-size: 0.82rem; }
+    footer { margin-top: 26px; color: var(--muted); font-size: 0.82rem; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .row { grid-template-columns: 1fr; }
+      .compare-grid { grid-template-columns: 1fr; }
+      .meta-grid { grid-template-columns: 1fr; }
+      .badges { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>Doppel</h1>
+        <p class="subtitle">Catch disguised duplicate invoices before a payment leaves.</p>
+      </div>
+      <div class="badges">
+        <span id="networkBadge" class="badge">Loading network…</span>
+        <span id="contractBadge" class="badge muted" title="">Contract loading…</span>
+      </div>
+    </header>
+
+    <div class="notice">
+      <strong>Local demo shortcut:</strong> one local user holds both the operator and approver roles. Approve and reject buttons are <strong>Stellar Testnet</strong> actions. Signing uses the server-side Stellar CLI; private keys never enter this browser.
+    </div>
+    <div id="contractWarning" class="contract-warning"></div>
+    <div id="flash" class="flash hidden" role="status" aria-live="polite"></div>
+
+    <main class="layout">
+      <div class="stack">
+        <section class="card">
+          <h2>Invoice</h2>
+          <p class="hint">Paste invoice details or upload one JSON invoice. Amount is in stroops.</p>
+          <form id="invoiceForm" class="form-grid" autocomplete="off">
+            <label class="field">Vendor name
+              <input id="vendor" name="vendor" placeholder="Acme Analytics Ltd." required>
+            </label>
+            <div class="row">
+              <label class="field">Invoice number
+                <input id="number" name="number" placeholder="INV-0042" required>
+              </label>
+              <label class="field">Amount (stroops)
+                <input id="amount" name="amount" inputmode="numeric" placeholder="1250000" required>
+              </label>
+              <label class="field">Issued day
+                <input id="issued_day" name="issued_day" inputmode="numeric" placeholder="20780" required>
+              </label>
+            </div>
+            <label class="field">Payout wallet
+              <input id="wallet" name="wallet" placeholder="G…" required>
+            </label>
+            <label class="field">Line items (one per line)
+              <textarea id="items" name="items" rows="3" placeholder="Monthly dashboard subscription&#10;Data export add-on"></textarea>
+            </label>
+            <div class="file-row">
+              <label class="file-label">Upload invoice JSON
+                <input id="jsonFile" type="file" accept=".json,application/json">
+              </label>
+              <span id="uploadStatus" class="hint"></span>
+            </div>
+            <div class="actions">
+              <button type="submit" id="checkBtn" class="btn">Check invoice</button>
+              <button type="button" id="payBtn" class="btn secondary">Submit invoice to escrow</button>
+            </div>
+            <p class="hint small" style="margin:0">“Submit invoice to escrow” pays automatically for a Clear verdict or stores a Hold in the pending list for testnet approval. The server re-evaluates the invoice before submitting.</p>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Pending held invoices <span id="pendingCount" class="badge muted">0</span></h2>
+          <p class="hint">Held invoices are reviewed here. Approve and reject are <strong>testnet</strong> actions signed by the server-side approver identity.</p>
+          <div id="pendingList" class="pending-list"></div>
+        </section>
+
+        <section class="card">
+          <h2>Paid history &amp; CSV import</h2>
+          <p class="hint">Import paid invoices so the matcher can compare against them. Duplicate hashes are skipped.</p>
+          <div class="import-row">
+            <input id="csvFile" type="file" accept=".csv,text/csv">
+            <button type="button" id="importBtn" class="btn secondary small">Import paid history CSV</button>
+          </div>
+          <details>
+            <summary>Expected CSV format</summary>
+            <pre>vendor,number,amount,issued_day,items,wallet
+"Acme Analytics Ltd.",INV-9001,1250000,20780,"Monthly dashboard subscription;Data export add-on",G…
+</pre>
+            <p class="hint small" style="margin:8px 0 0">Required columns: vendor, number, amount, issued_day, wallet. Optional: items (semicolon-separated or JSON array). Quoted fields and commas are supported.</p>
+          </details>
+          <h3 id="historyCount">Paid history</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th>Number</th>
+                  <th>Amount</th>
+                  <th>Day</th>
+                  <th>Wallet</th>
+                  <th>Items</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card" id="resultCard">
+          <h2>Verdict</h2>
+          <p id="resultEmpty" class="empty">Check or submit an invoice to see the verdict, plain-language reasons, and side-by-side comparisons for holds.</p>
+          <div id="result"></div>
+        </section>
+
+        <section class="card">
+          <h2>Registered vendors</h2>
+          <p class="hint">Vendors are matched by name only. Wallet addresses verify the proposed payee; they never identify a vendor.</p>
+          <div id="vendorList"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span id="rolesText"></span>
+      <span> · Local server bound to 127.0.0.1 · Host and Origin checked on actions.</span>
+    </footer>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let state = null;
+    let busy = false;
+
+    const REASON_LABELS = {
+      vendor_not_registered: "Unregistered vendor",
+      wallet_mismatch: "Wallet mismatch",
+      duplicate_number: "Duplicate invoice number",
+      similar_recent_invoice: "Similar recent invoice"
+    };
+
+    const COMPARE_FIELDS = [
+      ["vendor", "Vendor"],
+      ["number", "Invoice number"],
+      ["amount", "Amount (stroops)"],
+      ["issued_day", "Issued day"],
+      ["wallet", "Payout wallet"],
+      ["items", "Line items"]
+    ];
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function clearFlash() {
+      const flash = $("flash");
+      flash.replaceChildren();
+      flash.className = "flash hidden";
+    }
+
+    function showFlash(message, isError) {
+      const flash = $("flash");
+      flash.replaceChildren();
+      flash.className = "flash " + (isError ? "error" : "success");
+      flash.textContent = message;
+      flash.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function shortHash(value) {
+      if (!value) return "";
+      return value.length > 16 ? value.slice(0, 8) + "…" + value.slice(-6) : value;
+    }
+
+    function shortWallet(value) {
+      if (!value) return "—";
+      return value.length > 16 ? value.slice(0, 6) + "…" + value.slice(-4) : value;
+    }
+
+    function displayValue(value) {
+      if (value === undefined || value === null || value === "") return "—";
+      return String(value);
+    }
+
+    function formatItems(items) {
+      if (!Array.isArray(items) || items.length === 0) return "—";
+      return items.join("; ");
+    }
+
+    function compareValue(invoice, key) {
+      if (key === "items") {
+        return Array.isArray(invoice.items) ? invoice.items.join("; ") : "";
+      }
+      return invoice[key] === undefined || invoice[key] === null ? "" : String(invoice[key]);
+    }
+
+    async function postJson(path, payload) {
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (error) {
+        throw new Error("Server returned an unreadable response (HTTP " + response.status + ")");
+      }
+      if (!response.ok) {
+        throw new Error(data && data.error ? data.error : "Request failed (HTTP " + response.status + ")");
+      }
+      return data;
+    }
+
+    function setBusy(nextBusy) {
+      busy = nextBusy;
+      $("checkBtn").disabled = busy;
+      $("payBtn").disabled = busy;
+      $("importBtn").disabled = busy;
+    }
+
+    function invoiceFromForm() {
+      const vendor = $("vendor").value.trim();
+      const number = $("number").value.trim();
+      const amount = $("amount").value.trim();
+      const dayRaw = $("issued_day").value.trim();
+      const wallet = $("wallet").value.trim();
+      if (!vendor) throw new Error("Vendor name is required.");
+      if (!number) throw new Error("Invoice number is required.");
+      if (!/^\d+$/.test(amount) || !/[1-9]/.test(amount)) {
+        throw new Error("Amount must be a positive whole number of stroops.");
+      }
+      if (!/^\d+$/.test(dayRaw)) throw new Error("Issued day must be a whole number.");
+      const issuedDay = Number(dayRaw);
+      if (!Number.isSafeInteger(issuedDay) || issuedDay < 0) {
+        throw new Error("Issued day is out of range.");
+      }
+      if (!wallet) throw new Error("Payout wallet is required.");
+      return {
+        vendor: vendor,
+        number: number,
+        amount: amount,
+        issued_day: issuedDay,
+        items: $("items").value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+        wallet: wallet
+      };
+    }
+
+    function fillForm(invoice) {
+      $("vendor").value = invoice.vendor === undefined || invoice.vendor === null ? "" : String(invoice.vendor);
+      $("number").value = invoice.number === undefined || invoice.number === null ? "" : String(invoice.number);
+      $("amount").value = invoice.amount === undefined || invoice.amount === null ? "" : String(invoice.amount);
+      $("issued_day").value = invoice.issued_day === undefined || invoice.issued_day === null ? "" : String(invoice.issued_day);
+      $("wallet").value = invoice.wallet === undefined || invoice.wallet === null ? "" : String(invoice.wallet);
+      $("items").value = Array.isArray(invoice.items) ? invoice.items.map((item) => String(item)).join("\n") : "";
+    }
+
+    function metaItem(label, value, wide) {
+      const node = el("div", "meta-item" + (wide ? " wide" : ""));
+      node.append(el("span", "meta-label", label), el("span", "meta-value", value));
+      return node;
+    }
+
+    function renderCompareCard(title, invoice, otherInvoice) {
+      const card = el("div", "compare-card");
+      card.append(el("h4", null, title));
+      for (const [key, label] of COMPARE_FIELDS) {
+        const leftValue = compareValue(invoice, key);
+        const rightValue = compareValue(otherInvoice, key);
+        const row = el("div", "compare-row" + (leftValue !== rightValue ? " diff" : ""));
+        row.append(el("div", "field-label", label), el("div", "field-value", displayValue(leftValue)));
+        card.append(row);
+      }
+      return card;
+    }
+
+    function renderResult(data, action) {
+      const root = $("result");
+      root.replaceChildren();
+      $("resultEmpty").style.display = "none";
+
+      const head = el("div", "result-head");
+      head.append(el("span", "verdict " + (data.is_hold ? "hold" : "clear"), data.is_hold ? "HOLD" : "CLEAR"));
+      head.append(el("h3", "result-title", data.is_hold ? "Review before paying" : "No duplicate signals found"));
+      root.append(head);
+
+      if (data.vendor_id) {
+        root.append(el("p", "hint small", "Resolved vendor ID: " + data.vendor_id));
+      }
+
+      if (action === "pay" && data.status) {
+        const box = el("div", "status-box");
+        box.append(el("strong", null, "On-chain status: " + data.status));
+        if (data.status === "Held") {
+          box.append(el("div", "small", "Stored in pending. An approver must approve or reject it on testnet."));
+        } else if (data.status === "Paid") {
+          box.append(el("div", "small", "Payment recorded in paid history."));
+        }
+        if (data.tx_hash) {
+          box.append(el("span", "tx-hash", "Transaction hash: " + data.tx_hash));
+        }
+        root.append(box);
+      }
+
+      if (Array.isArray(data.reasons) && data.reasons.length > 0) {
+        root.append(el("h3", null, "Why this was held"));
+        const list = el("ul", "reasons");
+        for (const reason of data.reasons) {
+          const item = el("li", "reason-item");
+          item.append(el("span", "reason-code", REASON_LABELS[reason.code] || reason.code));
+          item.append(el("div", "reason-text", reason.plain));
+          list.append(item);
+        }
+        root.append(list);
+      } else {
+        root.append(el("p", "hint small", "No vendor, wallet, duplicate-number, or similar-recent-invoice signals fired. This invoice is clear to pay."));
+      }
+
+      if (Array.isArray(data.comparisons) && data.comparisons.length > 0) {
+        root.append(el("h3", null, "Side-by-side comparison"));
+        const wrap = el("div", "compare-wrap");
+        for (const comparison of data.comparisons) {
+          const block = el("div");
+          const overlap = Math.round((comparison.item_similarity || 0) * 100);
+          const meta = el("div", "compare-meta",
+            "Compared with " + comparison.source_label.toLowerCase() +
+            " · matched by " + (REASON_LABELS[comparison.reason_code] || comparison.reason_code) +
+            " · " + comparison.days_apart + " day(s) apart · " + overlap + "% item overlap");
+          block.append(meta);
+          const grid = el("div", "compare-grid");
+          grid.append(renderCompareCard("New invoice", data.invoice, comparison.invoice));
+          grid.append(renderCompareCard("Earlier invoice — " + comparison.source_label.toLowerCase(), comparison.invoice, data.invoice));
+          block.append(grid);
+          wrap.append(block);
+        }
+        wrap.append(el("p", "hint small", "Highlighted rows differ between the two invoices."));
+        root.append(wrap);
+      } else if (data.is_hold) {
+        root.append(el("p", "hint small", "No earlier invoice matched; this hold comes from the vendor name or payout wallet check."));
+      }
+    }
+
+    function renderPending() {
+      const list = $("pendingList");
+      list.replaceChildren();
+      const pending = state && Array.isArray(state.pending) ? state.pending : [];
+      $("pendingCount").textContent = String(pending.length);
+      if (pending.length === 0) {
+        list.append(el("p", "empty", "No invoices awaiting approval."));
+        return;
+      }
+
+      for (const entry of pending) {
+        const card = el("article", "pending-item");
+        const head = el("div", "pending-head");
+        head.append(el("strong", null, entry.invoice.vendor + " · " + entry.invoice.number));
+        head.append(el("span", "badge hold", "Held"));
+        card.append(head);
+
+        const meta = el("div", "meta-grid");
+        meta.append(
+          metaItem("Amount", entry.invoice.amount + " stroops"),
+          metaItem("Issued day", entry.invoice.issued_day),
+          metaItem("Vendor ID", entry.vendor_id),
+          metaItem("Payout wallet", entry.invoice.wallet),
+          metaItem("Items", formatItems(entry.invoice.items), true)
+        );
+        card.append(meta);
+
+        const hashLine = el("div", "hash-line mono");
+        hashLine.textContent = entry.hash;
+        card.append(hashLine);
+
+        const actions = el("div", "actions");
+        const approveBtn = el("button", "btn small", "Approve on testnet");
+        approveBtn.type = "button";
+        const rejectBtn = el("button", "btn danger small", "Reject on testnet");
+        rejectBtn.type = "button";
+        approveBtn.addEventListener("click", () => runPendingAction("approve", entry, approveBtn, rejectBtn));
+        rejectBtn.addEventListener("click", () => runPendingAction("reject", entry, approveBtn, rejectBtn));
+        actions.append(approveBtn, rejectBtn);
+        card.append(actions);
+        list.append(card);
+      }
+    }
+
+    async function runPendingAction(action, entry, approveBtn, rejectBtn) {
+      if (busy) return;
+      const verb = action === "approve" ? "Approve" : "Reject";
+      const question = action === "approve"
+        ? "Approve invoice " + entry.invoice.number + " on Stellar Testnet and release payment?"
+        : "Reject invoice " + entry.invoice.number + " on Stellar Testnet?";
+      if (!confirm(question + "\n\nHash: " + entry.hash)) return;
+
+      clearFlash();
+      setBusy(true);
+      approveBtn.disabled = true;
+      rejectBtn.disabled = true;
+      try {
+        const data = await postJson("/api/" + action, { hash: entry.hash });
+        let message = verb + " succeeded on " + (data.network || "testnet") + ": " + data.message;
+        if (data.tx_hash) message += " Transaction hash: " + data.tx_hash;
+        showFlash(message, false);
+        await refreshState();
+      } catch (error) {
+        showFlash(error.message, true);
+        renderPending();
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function renderHistory() {
+      const body = $("historyBody");
+      body.replaceChildren();
+      const history = state && Array.isArray(state.history) ? state.history : [];
+      $("historyCount").textContent = "Paid history (" + history.length + ")";
+      if (history.length === 0) {
+        const row = el("tr");
+        const cell = el("td", "empty", "No paid invoices yet. Import a CSV or pay a clear invoice.");
+        cell.colSpan = 6;
+        row.append(cell);
+        body.append(row);
+        return;
+      }
+      for (const invoice of history) {
+        const row = el("tr");
+        row.append(
+          el("td", null, invoice.vendor),
+          el("td", null, invoice.number),
+          el("td", null, invoice.amount),
+          el("td", null, invoice.issued_day),
+          el("td", "mono", shortWallet(invoice.wallet)),
+          el("td", null, formatItems(invoice.items))
+        );
+        row.children[4].title = invoice.wallet || "";
+        body.append(row);
+      }
+    }
+
+    function renderVendors() {
+      const container = $("vendorList");
+      container.replaceChildren();
+      const vendors = state && Array.isArray(state.vendors) ? state.vendors : [];
+      if (vendors.length === 0) {
+        container.append(el("p", "empty", "No vendors registered yet. Run scripts/deploy.sh or set vendor wallets on the contract."));
+        return;
+      }
+      const wrap = el("div", "table-wrap");
+      const table = el("table");
+      const head = el("thead");
+      const headRow = el("tr");
+      headRow.append(el("th", null, "Vendor ID"), el("th", null, "Registered wallet"));
+      head.append(headRow);
+      const body = el("tbody");
+      for (const vendor of vendors) {
+        const row = el("tr");
+        row.append(el("td", null, vendor.vendor_id), el("td", "mono", shortWallet(vendor.wallet)));
+        row.children[1].title = vendor.wallet || "";
+        body.append(row);
+      }
+      table.append(head, body);
+      wrap.append(table);
+      container.append(wrap);
+    }
+
+    function renderHeader() {
+      $("networkBadge").textContent = "Network: " + state.network;
+      const badge = $("contractBadge");
+      if (state.contract_configured) {
+        badge.className = "badge";
+        badge.textContent = "Contract: " + shortHash(state.contract_id);
+        badge.title = state.contract_id;
+      } else {
+        badge.className = "badge warn";
+        badge.textContent = "No contract configured";
+        badge.title = "Set DOPPEL_CONTRACT_ID and restart doppel serve to enable pay/approve/reject.";
+      }
+      const warning = $("contractWarning");
+      if (!state.contract_configured) {
+        warning.className = "contract-warning visible";
+        warning.textContent = "No contract is configured. Check and CSV import still work, but pay, approve, and reject need DOPPEL_CONTRACT_ID (run scripts/deploy.sh and source .env, then restart doppel serve).";
+      } else {
+        warning.className = "contract-warning";
+        warning.textContent = "";
+      }
+      $("rolesText").textContent = "Server roles: operator=" + state.operator + ", approver=" + state.approver;
+    }
+
+    async function refreshState() {
+      try {
+        const response = await fetch("/api/state", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data && data.error ? data.error : "Could not load state");
+        state = data;
+        renderHeader();
+        renderPending();
+        renderHistory();
+        renderVendors();
+      } catch (error) {
+        showFlash("Could not load state: " + error.message, true);
+      }
+    }
+
+    async function runCheck() {
+      if (busy) return;
+      clearFlash();
+      let invoice;
+      try {
+        invoice = invoiceFromForm();
+      } catch (error) {
+        showFlash(error.message, true);
+        return;
+      }
+      setBusy(true);
+      try {
+        const data = await postJson("/api/check", invoice);
+        renderResult(data);
+      } catch (error) {
+        showFlash(error.message, true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function runPay() {
+      if (busy) return;
+      clearFlash();
+      let invoice;
+      try {
+        invoice = invoiceFromForm();
+      } catch (error) {
+        showFlash(error.message, true);
+        return;
+      }
+      if (!confirm("Submit this invoice to the escrow contract?\n\nClear invoices pay immediately. Held invoices are stored in pending for testnet approval.")) return;
+      setBusy(true);
+      try {
+        const data = await postJson("/api/pay", invoice);
+        renderResult(data, "pay");
+        await refreshState();
+      } catch (error) {
+        showFlash(error.message, true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    $("invoiceForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      runCheck();
+    });
+
+    $("payBtn").addEventListener("click", runPay);
+
+    $("jsonFile").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const status = $("uploadStatus");
+      status.textContent = "";
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("JSON file must contain one invoice object.");
+        }
+        fillForm(parsed);
+        status.textContent = "Loaded " + file.name;
+        await runCheck();
+      } catch (error) {
+        status.textContent = error.message;
+        showFlash(error.message, true);
+      } finally {
+        event.target.value = "";
+      }
+    });
+
+    $("importBtn").addEventListener("click", async () => {
+      if (busy) return;
+      const input = $("csvFile");
+      const file = input.files && input.files[0];
+      if (!file) {
+        showFlash("Choose a CSV file to import first.", true);
+        return;
+      }
+      clearFlash();
+      setBusy(true);
+      try {
+        const csv = await file.text();
+        const data = await postJson("/api/import-csv", { csv: csv });
+        showFlash(
+          "Imported " + data.imported + " paid invoice(s); skipped " +
+          data.skipped_duplicates + " duplicate hash(es). History now has " +
+          data.history_count + " invoice(s).",
+          false
+        );
+        await refreshState();
+      } catch (error) {
+        showFlash(error.message, true);
+      } finally {
+        setBusy(false);
+        input.value = "";
+      }
+    });
+
+    refreshState();
+  </script>
+</body>
+</html>

@@ -9,6 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod serve;
+
 #[derive(Parser)]
 #[command(
     name = "doppel",
@@ -76,6 +78,18 @@ enum Commands {
     Eval {
         #[arg(long, default_value = "testdata/cases.json")]
         cases: PathBuf,
+    },
+    Serve {
+        #[arg(long, env = "DOPPEL_CONTRACT_ID")]
+        contract_id: Option<String>,
+        #[arg(long, env = "STELLAR_NETWORK", default_value = "testnet")]
+        network: String,
+        #[arg(long, env = "DOPPEL_OPERATOR", default_value = "doppel-operator")]
+        operator: String,
+        #[arg(long, env = "DOPPEL_APPROVER", default_value = "doppel-approver")]
+        approver: String,
+        #[arg(long, env = "DOPPEL_SERVE_PORT", default_value_t = 8787)]
+        port: u16,
     },
 }
 
@@ -176,6 +190,25 @@ fn run() -> Result<()> {
         Commands::Eval { cases } => {
             eval(&cases)?;
         }
+        Commands::Serve {
+            contract_id,
+            network,
+            operator,
+            approver,
+            port,
+        } => {
+            let config = serve::ServeConfig {
+                history_path: cli.history,
+                vendors_path: cli.vendors,
+                pending_path: cli.pending,
+                contract_id: contract_id.filter(|value| !value.trim().is_empty()),
+                network,
+                operator,
+                approver,
+                port,
+            };
+            serve::run(config)?;
+        }
     }
     Ok(())
 }
@@ -196,47 +229,25 @@ fn pay(
     let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
     print_decision(&decision);
 
-    let vendor_id = match vendors.resolve(&invoice) {
-        Some(found) => found.vendor_id,
-        None => {
-            let normalized = normalize_vendor(&invoice.vendor);
-            if normalized.is_empty() {
-                bail!("cannot derive a vendor id from empty vendor name");
-            }
-            normalized
-        }
-    };
+    let vendor_id = canonical_vendor_id(&invoice, &vendors)?;
 
     let hold = decision.is_hold();
     let hash = invoice_hash_hex(&invoice);
     let amount = invoice.amount.to_string();
     let hold_arg = if hold { "true" } else { "false" };
 
-    let args = vec![
-        "contract".to_string(),
-        "invoke".to_string(),
-        "--id".to_string(),
-        contract_id.to_string(),
-        "--source-account".to_string(),
-        source_account.to_string(),
-        "--network".to_string(),
-        network.to_string(),
-        "--".to_string(),
-        "submit".to_string(),
-        "--invoice_hash".to_string(),
-        hash.clone(),
-        "--vendor_id".to_string(),
-        vendor_id.clone(),
-        "--amount".to_string(),
-        amount.clone(),
-        "--hold".to_string(),
-        hold_arg.to_string(),
-    ];
-
     println!(
         "Submitting invoice hash {hash} for vendor {vendor_id} (amount {amount}, hold={hold_arg})"
     );
-    let output = run_stellar(&args)?;
+    let output = invoke_submit(
+        contract_id,
+        network,
+        source_account,
+        &hash,
+        &vendor_id,
+        &amount,
+        hold,
+    )?;
     print_stellar_output(&output);
 
     let status = fetch_status(contract_id, network, source_account, &hash)?;
@@ -272,23 +283,8 @@ fn approve(
     let normalized_hash = hash.trim().to_lowercase();
     let mut pending = load_pending(pending_path)?;
 
-    let args = vec![
-        "contract".to_string(),
-        "invoke".to_string(),
-        "--id".to_string(),
-        contract_id.to_string(),
-        "--source-account".to_string(),
-        source_account.to_string(),
-        "--network".to_string(),
-        network.to_string(),
-        "--".to_string(),
-        "approve".to_string(),
-        "--invoice_hash".to_string(),
-        normalized_hash.clone(),
-    ];
-
     println!("Approving held invoice {normalized_hash}");
-    let output = run_stellar(&args)?;
+    let output = invoke_approve(contract_id, network, source_account, &normalized_hash)?;
     print_stellar_output(&output);
 
     if let Some(entry) = pending.remove(&normalized_hash) {
@@ -319,6 +315,93 @@ fn reject(
 ) -> Result<()> {
     let normalized_hash = hash.trim().to_lowercase();
 
+    println!("Rejecting held invoice {normalized_hash}");
+    let output = invoke_reject(contract_id, network, source_account, &normalized_hash)?;
+    print_stellar_output(&output);
+
+    let mut pending = load_pending(pending_path)?;
+    if pending.remove(&normalized_hash).is_some() {
+        save_pending(pending_path, &pending)?;
+        println!("Removed rejected invoice from {}", pending_path.display());
+    }
+
+    Ok(())
+}
+
+fn canonical_vendor_id(invoice: &Invoice, vendors: &VendorRegistry) -> Result<String> {
+    match vendors.resolve(invoice) {
+        Some(found) => Ok(found.vendor_id),
+        None => {
+            let normalized = normalize_vendor(&invoice.vendor);
+            if normalized.is_empty() {
+                bail!("cannot derive a vendor id from empty vendor name");
+            }
+            Ok(normalized)
+        }
+    }
+}
+
+fn invoke_submit(
+    contract_id: &str,
+    network: &str,
+    source_account: &str,
+    hash: &str,
+    vendor_id: &str,
+    amount: &str,
+    hold: bool,
+) -> Result<StellarOutput> {
+    let args = vec![
+        "contract".to_string(),
+        "invoke".to_string(),
+        "--id".to_string(),
+        contract_id.to_string(),
+        "--source-account".to_string(),
+        source_account.to_string(),
+        "--network".to_string(),
+        network.to_string(),
+        "--".to_string(),
+        "submit".to_string(),
+        "--invoice_hash".to_string(),
+        hash.to_string(),
+        "--vendor_id".to_string(),
+        vendor_id.to_string(),
+        "--amount".to_string(),
+        amount.to_string(),
+        "--hold".to_string(),
+        hold.to_string(),
+    ];
+    run_stellar(&args)
+}
+
+fn invoke_approve(
+    contract_id: &str,
+    network: &str,
+    source_account: &str,
+    hash: &str,
+) -> Result<StellarOutput> {
+    let args = vec![
+        "contract".to_string(),
+        "invoke".to_string(),
+        "--id".to_string(),
+        contract_id.to_string(),
+        "--source-account".to_string(),
+        source_account.to_string(),
+        "--network".to_string(),
+        network.to_string(),
+        "--".to_string(),
+        "approve".to_string(),
+        "--invoice_hash".to_string(),
+        hash.to_string(),
+    ];
+    run_stellar(&args)
+}
+
+fn invoke_reject(
+    contract_id: &str,
+    network: &str,
+    source_account: &str,
+    hash: &str,
+) -> Result<StellarOutput> {
     let args = vec![
         "contract".to_string(),
         "invoke".to_string(),
@@ -331,20 +414,9 @@ fn reject(
         "--".to_string(),
         "reject".to_string(),
         "--invoice_hash".to_string(),
-        normalized_hash.clone(),
+        hash.to_string(),
     ];
-
-    println!("Rejecting held invoice {normalized_hash}");
-    let output = run_stellar(&args)?;
-    print_stellar_output(&output);
-
-    let mut pending = load_pending(pending_path)?;
-    if pending.remove(&normalized_hash).is_some() {
-        save_pending(pending_path, &pending)?;
-        println!("Removed rejected invoice from {}", pending_path.display());
-    }
-
-    Ok(())
+    run_stellar(&args)
 }
 
 fn fetch_status(
