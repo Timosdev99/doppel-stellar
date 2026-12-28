@@ -15,7 +15,7 @@ mod serve;
 #[command(
     name = "doppel",
     version,
-    about = "Catch disguised duplicate invoices before a Stellar payment leaves"
+    about = "Review risky supplier payments before they settle on Stellar"
 )]
 struct Cli {
     #[arg(

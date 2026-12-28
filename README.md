@@ -1,14 +1,31 @@
 # Doppel
 
-**Catch disguised duplicate invoices before a Stellar payment leaves.**
+**An accounts-payable safety layer for Stellar supplier payments.**
 
-Doppel is a Stellar testnet prototype: an off-chain fuzzy invoice matcher paired with a Soroban escrow contract. It flags near-duplicate invoices (changed invoice numbers, misspelled vendor names, tweaked legal suffixes, wrong payout wallets, or recent look-alike charges) and holds them for a separate approver instead of paying automatically.
+Doppel detects risky invoices, holds uncertain payments, and settles approved suppliers on Stellar. It evaluates invoices against vendor records and payment history, automatically pays clear invoices below a configured limit, and routes suspicious or high-value invoices into Soroban escrow for explicit approval or rejection.
 
-Built from scratch for **Stellar Hacks: Full Orbit**.
+This repository is a Stellar testnet prototype built from scratch for **Stellar Hacks: Full Orbit**.
 
 - Repository: <https://github.com/Timosdev99/doppel-stellar>
 - Evaluation data is **synthetic**, created for this project. No customer or real invoice data is included.
 - License: [MIT](LICENSE)
+
+## Why Doppel
+
+Businesses moving supplier payments on Stellar gain speed and low cost, but a mistaken or manipulated invoice can still trigger an irreversible payment. Doppel adds a safety checkpoint before settlement: clear invoices below the configured limit are paid automatically, while suspicious or high-value invoices wait in Soroban escrow until an authorized approver releases or rejects them.
+
+> Stellar moves the money quickly. Doppel makes sure the right payment is the one that moves.
+
+## Why Stellar?
+
+Doppel uses Stellar where blockchain adds the most value:
+
+- Fast, low-cost supplier settlement
+- Soroban-enforced payment states and per-invoice auto-pay caps
+- On-chain vendor wallet allowlists
+- Separate operator and approver authorization
+- Auditable payment events
+- Token-agnostic settlement through Stellar Asset Contracts, including stablecoins
 
 ## What works today
 
