@@ -7,27 +7,30 @@
   <style>
     :root {
       color-scheme: light;
-      --bg: #f4f6fb;
+      --navy: #081321;
+      --navy-2: #0e1d33;
+      --bg: #081321;
       --panel: #ffffff;
-      --panel-soft: #f8faff;
-      --ink: #172033;
-      --muted: #5d6980;
-      --line: #dde3ee;
-      --accent: #2457d6;
-      --accent-dark: #183f9f;
-      --accent-soft: #eaf0ff;
-      --clear-bg: #e7f7ee;
+      --panel-soft: #f6f8fc;
+      --ink: #142033;
+      --muted: #617089;
+      --line: #dce3ee;
+      --line-strong: #c6d1e2;
+      --accent: #1f6feb;
+      --accent-dark: #1453b8;
+      --accent-soft: #eaf2ff;
+      --clear-bg: #e6f7ed;
       --clear-ink: #11643a;
-      --clear-line: #b4e3c8;
-      --hold-bg: #fff4e5;
-      --hold-ink: #8a4b00;
-      --hold-line: #f2c98c;
-      --danger: #b42338;
+      --clear-line: #addfc2;
+      --hold-bg: #fff3df;
+      --hold-ink: #884b00;
+      --hold-line: #efc680;
+      --danger: #c22b41;
       --danger-bg: #fdecef;
-      --danger-line: #f3bdc7;
-      --diff-bg: #fff8d9;
+      --danger-line: #f1bac4;
+      --diff-bg: #fff7d6;
       --radius: 16px;
-      --shadow: 0 8px 28px rgba(23, 32, 51, 0.08);
+      --shadow: 0 1px 2px rgba(2, 8, 23, 0.24), 0 14px 36px rgba(2, 8, 23, 0.22);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
@@ -36,20 +39,21 @@
     body {
       margin: 0;
       min-height: 100vh;
-      background:
-        radial-gradient(circle at 8% -8%, #e8efff 0, rgba(232, 239, 255, 0) 32rem),
-        var(--bg);
-      color: var(--ink);
+      background: var(--bg);
+      color: #eef4ff;
       line-height: 1.45;
     }
     code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     a { color: var(--accent-dark); }
-    .app { max-width: 1360px; margin: 0 auto; padding: 28px 20px 48px; }
-    .topbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
-    h1 { margin: 0; font-size: 2.1rem; letter-spacing: -0.04em; }
-    .subtitle { margin: 4px 0 0; color: var(--muted); }
-    .badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #cddcff; }
+    .app { max-width: 1380px; margin: 0 auto; padding: 26px 20px 46px; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+    .brand-block { display: flex; align-items: center; gap: 13px; }
+    .brand-mark { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 13px; background: var(--accent); color: #fff; box-shadow: 0 8px 22px rgba(31, 111, 235, 0.32); }
+    .brand-mark svg { width: 23px; height: 23px; }
+    h1 { margin: 0; font-size: 1.95rem; line-height: 1.1; letter-spacing: -0.04em; color: #fff; }
+    .subtitle { margin: 4px 0 0; color: #aebed6; font-size: 0.94rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.79rem; font-weight: 750; line-height: 1.35; background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #cddcff; white-space: nowrap; }
     .badge.muted { background: #eef1f6; color: #44506a; border-color: var(--line); }
     .badge.local { background: #eef2f6; color: #31425f; border-color: #cbd5e4; }
     .badge.testnet { background: #eaf0ff; color: var(--accent-dark); border-color: #cddcff; }
@@ -58,182 +62,139 @@
     .badge.paid, .badge.clear { background: var(--clear-bg); color: var(--clear-ink); border-color: var(--clear-line); }
     .badge.rejected { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-line); }
     .badge.ready { background: #eef1f6; color: #44506a; border-color: var(--line); }
-    .notice { background: #edf3ff; border: 1px solid #cfdcff; border-radius: var(--radius); padding: 10px 15px; margin-bottom: 16px; color: #213b76; font-size: 0.9rem; }
+    .topbar .badge { padding: 7px 11px; background: rgba(255, 255, 255, 0.07); color: #dbe7f8; border-color: rgba(255, 255, 255, 0.16); }
+    .topbar .badge.testnet { background: rgba(31, 111, 235, 0.24); color: #bfd7ff; border-color: rgba(108, 160, 255, 0.42); }
+    .topbar .badge.warn { background: rgba(239, 182, 80, 0.14); color: #ffd591; border-color: rgba(239, 182, 80, 0.42); }
+    .notice { background: var(--accent-soft); border: 1px solid #cfdcff; border-radius: var(--radius); padding: 10px 15px; margin-bottom: 14px; color: #213b76; font-size: 0.9rem; }
     .notice strong { color: #142c61; }
-    .notice.testnet-warning { background: #fff7e8; border-color: #f0d19a; color: #6f4300; font-weight: 650; }
-    .contract-warning { background: var(--hold-bg); border: 1px solid var(--hold-line); color: var(--hold-ink); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; display: none; }
+    .notice.testnet-warning { display: flex; align-items: center; gap: 9px; background: #102039; border-color: #2e476d; color: #cbdaf1; font-weight: 650; }
+    .notice.testnet-warning::before { content: "!"; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 999px; background: #f0b24e; color: #362000; font-size: 0.78rem; font-weight: 850; }
+    .contract-warning { background: rgba(239, 182, 80, 0.12); border: 1px solid rgba(239, 182, 80, 0.42); color: #ffd591; border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; display: none; }
     .contract-warning.visible { display: block; }
-    .flow { margin-bottom: 16px; }
-    .flow-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: flow; }
-    .flow-step { position: relative; display: flex; gap: 11px; align-items: flex-start; border: 1px solid #d6deee; border-radius: 13px; padding: 12px 14px; background: rgba(255, 255, 255, 0.74); box-shadow: 0 3px 12px rgba(23, 32, 51, 0.04); }
-    .flow-step:not(:last-child)::after { content: "→"; position: absolute; right: -12px; top: 50%; transform: translate(50%, -50%); z-index: 1; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 999px; background: var(--bg); color: var(--accent-dark); font-weight: 850; font-size: 0.9rem; }
-    .flow-num { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 27px; height: 27px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.8rem; font-weight: 850; }
-    .flow-title { display: block; font-size: 0.94rem; font-weight: 800; color: var(--ink); }
-    .flow-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 0.79rem; line-height: 1.35; }
-    .sample-panel { margin-bottom: 18px; }
-    .sample-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
-    .sample-head h2 { margin-bottom: 4px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .metric-card { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15); display: grid; gap: 5px; min-width: 0; }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .metric-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.055em; color: var(--muted); font-weight: 800; }
+    .metric-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent-dark); }
+    .metric-icon svg { width: 18px; height: 18px; }
+    .metric-card.held .metric-icon { background: var(--hold-bg); color: var(--hold-ink); }
+    .metric-card.paid .metric-icon { background: var(--clear-bg); color: var(--clear-ink); }
+    .metric-card.duplicates .metric-icon { background: var(--danger-bg); color: var(--danger); }
+    .metric-card.network .metric-icon { background: #edf2fa; color: #40577d; }
+    .metric-value { font-size: 2.05rem; line-height: 1.05; font-weight: 850; letter-spacing: -0.045em; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .metric-card.network .metric-value { font-size: 1.55rem; letter-spacing: -0.03em; padding-top: 0.18rem; }
+    .metric-note { font-size: 0.76rem; color: var(--muted); }
+    .workflow-card { margin-bottom: 16px; padding: 16px 18px; }
+    .workflow-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+    .workflow-head h2 { margin: 0 0 2px; font-size: 1.03rem; }
+    .workflow-head .hint { margin: 0; }
+    .workflow-status { display: inline-flex; align-items: center; border-radius: 999px; padding: 5px 10px; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.03em; border: 1px solid var(--line); background: #eef2f8; color: #53627b; white-space: nowrap; }
+    .workflow-status.checking { background: var(--accent-soft); color: var(--accent-dark); border-color: #c7d9fb; }
+    .workflow-status.clear, .workflow-status.paid { background: var(--clear-bg); color: var(--clear-ink); border-color: var(--clear-line); }
+    .workflow-status.held { background: var(--hold-bg); color: var(--hold-ink); border-color: var(--hold-line); }
+    .workflow-status.rejected, .workflow-status.error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-line); }
+    .workflow-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+    .workflow-step { position: relative; display: flex; align-items: flex-start; gap: 10px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; background: var(--panel-soft); transition: border-color 0.15s ease, background 0.15s ease; }
+    .workflow-step:not(:last-child)::after { content: "→"; position: absolute; right: -12px; top: 50%; transform: translate(50%, -50%); z-index: 1; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 999px; background: var(--panel); color: #74839b; font-weight: 850; font-size: 0.82rem; box-shadow: 0 0 0 3px #fff; }
+    .flow-index { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 25px; height: 25px; border-radius: 999px; background: #e3e9f3; color: #56657d; font-size: 0.76rem; font-weight: 850; }
+    .workflow-title { display: block; font-size: 0.88rem; font-weight: 800; color: var(--ink); }
+    .workflow-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 0.76rem; line-height: 1.35; }
+    .workflow-step.inactive { opacity: 0.62; }
+    .workflow-step.done { border-color: #bcd0f3; background: #f4f8ff; }
+    .workflow-step.done .flow-index { background: var(--accent); color: #fff; }
+    .workflow-step.active { box-shadow: inset 0 0 0 1px currentColor; }
+    .workflow-step.active.checking { border-color: #9dbaf0; background: var(--accent-soft); color: var(--accent-dark); }
+    .workflow-step.active.checking .flow-index { background: var(--accent); color: #fff; }
+    .workflow-step.active.clear, .workflow-step.done.clear { border-color: var(--clear-line); background: var(--clear-bg); }
+    .workflow-step.active.clear { color: var(--clear-ink); }
+    .workflow-step.active.clear .flow-index, .workflow-step.done.clear .flow-index { background: var(--clear-ink); color: #fff; }
+    .workflow-step.active.held, .workflow-step.done.held { border-color: var(--hold-line); background: var(--hold-bg); }
+    .workflow-step.active.held { color: var(--hold-ink); }
+    .workflow-step.active.held .flow-index, .workflow-step.done.held .flow-index { background: var(--hold-ink); color: #fff; }
+    .workflow-step.active.rejected { border-color: var(--danger-line); background: var(--danger-bg); color: var(--danger); }
+    .workflow-step.active.rejected .flow-index { background: var(--danger); color: #fff; }
+    .workflow-step.active.paid { border-color: var(--clear-line); background: var(--clear-bg); color: var(--clear-ink); }
+    .workflow-step.active.paid .flow-index { background: var(--clear-ink); color: #fff; }
+    .sample-panel .sample-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+    .sample-head h2 { margin-bottom: 3px; }
     .sample-head .hint { margin: 0; max-width: 760px; }
-    .scenario-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
-    .scenario-card { display: flex; flex-direction: column; gap: 9px; border: 1px solid var(--line); border-radius: 12px; padding: 13px; background: var(--panel-soft); }
+    .scenario-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-top: 14px; }
+    .scenario-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 15px; background: var(--panel-soft); }
     .scenario-card.is-held { border-color: var(--hold-line); background: #fffaf2; }
-    .scenario-card.is-paid { border-color: var(--clear-line); background: #f4fcf7; }
-    .scenario-head { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; justify-content: space-between; }
-    .scenario-head h3 { margin: 0; font-size: 0.94rem; }
-    .scenario-description { margin: 0; color: var(--muted); font-size: 0.82rem; }
-    .scenario-meta { display: grid; gap: 2px; font-size: 0.8rem; }
-    .scenario-meta strong { color: #34415a; }
-    .scenario-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; }
-    .scenario-actions .btn { min-height: 33px; padding: 7px 10px; font-size: 0.8rem; }
+    .scenario-card.is-paid { border-color: var(--clear-line); background: #f5fcf8; }
+    .scenario-card.is-rejected { border-color: var(--danger-line); background: #fff7f8; }
+    .scenario-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: space-between; }
+    .scenario-title { margin: 0; font-size: 1rem; letter-spacing: -0.01em; }
+    .scenario-amount { font-size: 1.32rem; font-weight: 850; letter-spacing: -0.035em; color: var(--ink); white-space: nowrap; }
+    .scenario-amount span { margin-left: 3px; font-size: 0.74rem; font-weight: 750; color: var(--muted); letter-spacing: 0; }
+    .scenario-description { margin: 0; min-height: 2.7em; color: var(--muted); font-size: 0.84rem; line-height: 1.38; }
+    .scenario-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 0.77rem; }
+    .scenario-meta strong { color: #35435d; font-weight: 750; }
+    .scenario-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+    .scenario-actions .btn { min-height: 34px; padding: 8px 12px; font-size: 0.82rem; }
+    .inline-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.84rem; font-weight: 650; color: var(--muted); }
+    .inline-status.loading { color: var(--accent-dark); }
+    .inline-status.success { color: var(--clear-ink); background: var(--clear-bg); border: 1px solid var(--clear-line); border-radius: 8px; padding: 8px 10px; }
+    .inline-status.error { color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); border-radius: 8px; padding: 8px 10px; }
     .inline-status.warn { color: var(--hold-ink); background: var(--hold-bg); border: 1px solid var(--hold-line); border-radius: 8px; padding: 8px 10px; }
     .tabs { margin-bottom: 18px; }
-    .tablist {
-      display: flex;
-      gap: 4px;
-      width: fit-content;
-      max-width: 100%;
-      padding: 5px;
-      overflow-x: auto;
-      background: #e8edf8;
-      border: 1px solid #d6deee;
-      border-radius: 13px;
-      scrollbar-width: thin;
-    }
-    .tab {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      flex: 0 0 auto;
-      border: 0;
-      border-radius: 9px;
-      padding: 9px 14px;
-      background: transparent;
-      color: #46546f;
-      font: inherit;
-      font-size: 0.9rem;
-      font-weight: 750;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-    }
-    .tab:hover { background: rgba(255, 255, 255, 0.55); color: var(--ink); }
-    .tab[aria-selected="true"] {
-      background: var(--panel);
-      color: var(--accent-dark);
-      box-shadow: 0 2px 9px rgba(23, 32, 51, 0.1);
-    }
-    .tab-count {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 22px;
-      height: 22px;
-      padding: 0 6px;
-      border-radius: 999px;
-      background: #dfe6f4;
-      color: #405070;
-      font-size: 0.74rem;
-      font-weight: 800;
-      line-height: 1;
-    }
-    .tab-count.active { background: var(--hold-bg); color: var(--hold-ink); border: 1px solid var(--hold-line); }
-    .check-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-      gap: 20px;
-      align-items: start;
-    }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
-    .card h2 { margin: 0 0 4px; font-size: 1.15rem; letter-spacing: -0.02em; }
+    .tablist { display: flex; gap: 4px; width: fit-content; max-width: 100%; padding: 5px; overflow-x: auto; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 13px; scrollbar-width: thin; }
+    .tab { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; border: 0; border-radius: 9px; padding: 9px 14px; background: transparent; color: #c2d2e9; font: inherit; font-size: 0.88rem; font-weight: 750; white-space: nowrap; cursor: pointer; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
+    .tab:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .tab[aria-selected="true"] { background: var(--panel); color: var(--accent-dark); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); }
+    .tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 21px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #dce8fa; font-size: 0.72rem; font-weight: 800; line-height: 1; }
+    .tab[aria-selected="true"] .tab-count { background: #e3e9f3; color: #405070; }
+    .tab[aria-selected="true"] .tab-count.active { background: var(--hold-bg); color: var(--hold-ink); border: 1px solid var(--hold-line); }
+    .card { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+    .overview-stack { display: grid; gap: 18px; }
+    .card h2 { margin: 0 0 4px; font-size: 1.14rem; letter-spacing: -0.02em; }
     .card h3 { margin: 18px 0 8px; font-size: 0.98rem; }
-    .card .hint { color: var(--muted); font-size: 0.88rem; margin: 0 0 14px; }
-    .verdict-card {
-      position: sticky;
-      top: 16px;
-      max-height: calc(100vh - 32px);
-      overflow-y: auto;
-      border-top: 3px solid #c8d5ef;
-    }
-    .verdict-card.is-clear { border-top-color: #52a678; }
-    .verdict-card.is-hold { border-top-color: #dc9734; }
+    .card .hint { color: var(--muted); font-size: 0.87rem; margin: 0 0 14px; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 14px; margin-bottom: 12px; }
+    .section-head h2 { margin: 0 0 3px; }
+    .section-head .hint { margin: 0; }
+    .check-layout { display: grid; grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr); gap: 20px; align-items: start; }
+    .verdict-card { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; border-top: 3px solid #c8d5ef; }
+    .verdict-card.is-clear { border-top-color: #4ba272; }
+    .verdict-card.is-hold { border-top-color: #dd9833; }
     .verdict-card.is-loading { border-top-color: #7796dc; }
     .verdict-card.is-error { border-top-color: var(--danger); }
     .form-grid { display: grid; gap: 12px; }
     .row { display: grid; grid-template-columns: 1.1fr 1fr 0.9fr; gap: 10px; }
     .field { display: grid; gap: 5px; }
-    .field > label { font-size: 0.85rem; font-weight: 700; color: #34415a; }
-    .field-note { font-size: 0.76rem; font-weight: 500; color: var(--muted); }
-    .field-error { font-size: 0.78rem; font-weight: 650; color: var(--danger); }
+    .field > label { font-size: 0.84rem; font-weight: 750; color: #34415a; }
+    .field-note { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+    .field-error { font-size: 0.77rem; font-weight: 650; color: var(--danger); }
     .example-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    button.example-btn { border: 1px solid #cbd9f8; background: var(--panel-soft); color: #233d7b; border-radius: 999px; padding: 7px 11px; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; text-align: left; }
+    button.example-btn { border: 1px solid #cbd9f8; background: var(--panel-soft); color: #233d7b; border-radius: 999px; padding: 7px 11px; font: inherit; font-size: 0.79rem; font-weight: 700; cursor: pointer; text-align: left; }
     button.example-btn:hover:not(:disabled) { background: #e8effd; }
     button.example-btn:disabled { opacity: 0.55; cursor: wait; }
     input, textarea, select { width: 100%; border: 1px solid #c9d2e2; border-radius: 9px; padding: 10px 11px; font: inherit; color: var(--ink); background: #fff; }
-    input:focus, textarea:focus, select:focus { outline: 3px solid rgba(36, 87, 214, 0.18); outline-offset: 1px; border-color: var(--accent); }
+    input:focus, textarea:focus, select:focus { outline: 3px solid rgba(31, 111, 235, 0.18); outline-offset: 1px; border-color: var(--accent); }
     input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); background: #fff9fa; }
-    input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus { outline-color: rgba(180, 35, 56, 0.2); }
-    textarea { resize: vertical; min-height: 80px; }
+    input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus { outline-color: rgba(194, 43, 65, 0.2); }
+    textarea { resize: vertical; min-height: 82px; }
     .file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
-    .file-label { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; background: var(--panel-soft); font-size: 0.87rem; font-weight: 700; cursor: pointer; color: #2e3d5b; }
-    .file-label input[type="file"] { width: auto; max-width: 190px; padding: 0; border: 0; background: transparent; font-size: 0.78rem; font-weight: 500; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
-    button.btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 40px;
-      border: 0;
-      border-radius: 9px;
-      padding: 10px 14px;
-      font: inherit;
-      font-weight: 750;
-      cursor: pointer;
-      background: var(--accent);
-      color: #fff;
-      transition: background 0.15s ease, box-shadow 0.15s ease;
-    }
+    .file-label { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; background: var(--panel-soft); font-size: 0.86rem; font-weight: 700; cursor: pointer; color: #2e3d5b; }
+    .file-label input[type="file"] { width: auto; max-width: 190px; padding: 0; border: 0; background: transparent; font-size: 0.76rem; font-weight: 500; }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-top: 2px; }
+    button.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; border: 0; border-radius: 9px; padding: 10px 14px; font: inherit; font-size: 0.88rem; font-weight: 750; cursor: pointer; background: var(--accent); color: #fff; transition: background 0.15s ease, box-shadow 0.15s ease; }
     button.btn:hover:not(:disabled) { background: var(--accent-dark); }
     button.btn.secondary { background: #eef2fb; color: #233d7b; border: 1px solid #cbd9f8; }
     button.btn.secondary:hover:not(:disabled) { background: #e2eafb; }
     button.btn.danger { background: var(--danger); }
-    button.btn.danger:hover:not(:disabled) { background: #8e182b; }
-    button.btn.small { min-height: 34px; padding: 8px 11px; font-size: 0.86rem; }
+    button.btn.danger:hover:not(:disabled) { background: #9e1f33; }
+    button.btn.small { min-height: 35px; padding: 8px 12px; font-size: 0.84rem; }
     button.btn:disabled { opacity: 0.55; cursor: wait; }
-    button.btn.is-loading::before {
-      content: "";
-      width: 14px;
-      height: 14px;
-      flex: none;
-      border: 2px solid currentColor;
-      border-right-color: transparent;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    .spinner {
-      display: inline-block;
-      width: 15px;
-      height: 15px;
-      flex: none;
-      border: 2px solid currentColor;
-      border-right-color: transparent;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
+    button.btn.is-loading::before { content: ""; width: 14px; height: 14px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    .spinner { display: inline-block; width: 15px; height: 15px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    :where(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
-      outline: 3px solid rgba(36, 87, 214, 0.42);
-      outline-offset: 2px;
-    }
-    .flash { border-radius: 10px; padding: 11px 14px; margin-bottom: 16px; font-weight: 650; border: 1px solid var(--line); }
+    :where(button, a, input, textarea, select, summary, [tabindex]):focus-visible { outline: 3px solid rgba(31, 111, 235, 0.46); outline-offset: 2px; }
+    .flash { border-radius: 10px; padding: 11px 14px; margin-bottom: 16px; font-weight: 650; border: 1px solid var(--line); background: #fff; color: var(--ink); }
     .flash.hidden { display: none; }
     .flash.success { background: var(--clear-bg); color: var(--clear-ink); border-color: var(--clear-line); }
     .flash.error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-line); }
     .flash-link { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
-    .inline-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 0.84rem; font-weight: 650; color: var(--muted); }
-    .inline-status.loading { color: var(--accent-dark); }
-    .inline-status.success { color: var(--clear-ink); background: var(--clear-bg); border: 1px solid var(--clear-line); border-radius: 8px; padding: 8px 10px; }
-    .inline-status.error { color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); border-radius: 8px; padding: 8px 10px; }
     .empty-state { border: 1px dashed #cbd5e7; border-radius: 12px; padding: 15px 16px; background: var(--panel-soft); }
     .empty-state p { margin: 0 0 8px; color: var(--muted); }
     .empty-state p:last-child { margin-bottom: 0; }
@@ -241,25 +202,51 @@
     .empty-state.compact p { margin-bottom: 4px; }
     .empty { color: var(--muted); margin: 0; }
     .muted { color: var(--muted); }
-    .result-head { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 9px; }
-    .verdict { display: inline-flex; align-items: center; border-radius: 999px; padding: 7px 13px; font-weight: 850; letter-spacing: 0.04em; font-size: 0.83rem; }
+    .result-head { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 10px; }
+    .verdict { display: inline-flex; align-items: center; border-radius: 999px; padding: 6px 12px; font-weight: 850; letter-spacing: 0.04em; font-size: 0.81rem; }
     .verdict.clear { background: var(--clear-bg); color: var(--clear-ink); border: 1px solid var(--clear-line); }
     .verdict.hold { background: var(--hold-bg); color: var(--hold-ink); border: 1px solid var(--hold-line); }
-    .result-title { margin: 0; font-size: 1.18rem; letter-spacing: -0.015em; }
-    .vendor-chip { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 999px; background: #eef2fb; color: #344a79; font-size: 0.76rem; font-weight: 700; }
-    .why-held { margin-top: 16px; border: 1px solid var(--hold-line); border-radius: 12px; padding: 14px; background: #fffaf3; }
+    .result-title { margin: 0; font-size: 1.16rem; letter-spacing: -0.015em; }
+    .vendor-chip { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 999px; background: #eef2fb; color: #344a79; font-size: 0.75rem; font-weight: 700; }
+    .case-card { border: 1px solid var(--hold-line); border-radius: 14px; padding: 16px; background: #fffaf3; display: grid; gap: 12px; }
+    .case-spotlight { margin-bottom: 14px; }
+    .case-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 18px; }
+    .case-info { min-width: 0; }
+    .case-side { display: grid; gap: 6px; justify-items: end; flex: none; }
+    .case-kicker { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 9px; font-size: 0.72rem; font-weight: 850; text-transform: uppercase; letter-spacing: 0.045em; }
+    .case-kicker.high { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-line); }
+    .case-kicker.value { background: var(--hold-bg); color: var(--hold-ink); border: 1px solid var(--hold-line); }
+    .case-kicker.review { background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #c7d9fb; }
+    .case-vendor { margin: 7px 0 2px; font-size: 1.3rem; letter-spacing: -0.025em; line-height: 1.2; }
+    .case-meta { color: var(--muted); font-size: 0.81rem; overflow-wrap: anywhere; }
+    .case-amount { font-size: 2rem; font-weight: 850; letter-spacing: -0.045em; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .case-amount small { margin-left: 4px; font-size: 0.82rem; font-weight: 750; color: var(--muted); letter-spacing: 0; }
+    .case-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.055em; color: var(--muted); font-weight: 800; }
+    .case-reasons { border: 1px solid #f0d6aa; border-radius: 12px; padding: 11px 13px; background: #fffdf8; }
+    .case-bullets { margin: 7px 0 0; padding-left: 19px; display: grid; gap: 6px; font-size: 0.9rem; }
+    .case-bullets li::marker { color: #b86e00; }
+    .case-bullets .reason-code { margin-left: 6px; vertical-align: middle; }
+    .case-decision { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 16px; }
+    .decision-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 0.89rem; }
+    .recommendation { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 9px; font-size: 0.76rem; font-weight: 850; }
+    .recommendation.reject { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-line); }
+    .recommendation.approve { background: var(--clear-bg); color: var(--clear-ink); border: 1px solid var(--clear-line); }
+    .recommendation.review { background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #c7d9fb; }
+    .case-actions { margin-top: 0; }
+    .case-raw { margin-top: 0; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel-soft); }
+    .why-held { margin-top: 14px; border: 1px solid var(--hold-line); border-radius: 12px; padding: 14px; background: #fffaf3; }
     .why-held h3 { margin: 0 0 8px; font-size: 1rem; color: #6d3f00; }
-    .why-held h4 { margin: 14px 0 7px; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: #6d4a12; }
+    .why-held h4 { margin: 14px 0 7px; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: #6d4a12; }
     .status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .reasons { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; }
     .reason-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
     .reason-head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 4px; }
-    .reason-code { display: inline-block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.02em; color: #5b3b00; background: #ffefc7; border: 1px solid #efd18f; border-radius: 6px; padding: 2px 6px; }
-    .reason-label { font-size: 0.77rem; font-weight: 750; color: var(--muted); }
-    .reason-text { font-size: 0.94rem; }
+    .reason-code { display: inline-block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.02em; color: #5b3b00; background: #ffefc7; border: 1px solid #efd18f; border-radius: 6px; padding: 2px 6px; }
+    .reason-label { font-size: 0.76rem; font-weight: 750; color: var(--muted); }
+    .reason-text { font-size: 0.92rem; }
     .status-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel-soft); }
     .status-box strong { display: block; margin-bottom: 3px; }
-    .tx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 0.8rem; }
+    .tx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 0.79rem; }
     .tx-label { color: var(--muted); font-weight: 700; }
     .tx-code { color: #3c4961; background: #eef2fa; border-radius: 6px; padding: 2px 6px; word-break: break-all; }
     .tx-link { font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
@@ -270,30 +257,37 @@
     .state-detail { margin: 0; color: var(--muted); font-size: 0.88rem; }
     .state-box.error .state-detail { color: var(--danger); }
     .compare-wrap { margin-top: 14px; display: grid; gap: 14px; }
-    .compare-meta { font-size: 0.84rem; color: var(--muted); margin-bottom: 7px; }
+    .compare-meta { font-size: 0.83rem; color: var(--muted); margin-bottom: 7px; }
     .compare-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     .compare-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
-    .compare-card h4 { margin: 0; padding: 8px 11px; background: #f3f6fc; font-size: 0.84rem; color: #3b4862; border-bottom: 1px solid var(--line); }
+    .compare-card h4 { margin: 0; padding: 8px 11px; background: #f3f6fc; font-size: 0.82rem; color: #3b4862; border-bottom: 1px solid var(--line); }
     .compare-row { display: grid; gap: 3px; padding: 7px 11px; border-bottom: 1px solid #eef1f7; }
     .compare-row:last-child { border-bottom: 0; }
     .compare-row.diff { background: var(--diff-bg); box-shadow: inset 3px 0 0 #b77900; }
     .field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .field-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 800; }
-    .diff-flag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #7a4300; color: #fff; font-size: 0.68rem; font-weight: 800; line-height: 1.35; white-space: nowrap; }
-    .field-value { font-size: 0.87rem; overflow-wrap: anywhere; }
-    .pending-list { display: grid; gap: 12px; }
-    .pending-item { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: #fffdf8; }
-    .pending-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-    .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 0.87rem; }
+    .field-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 800; }
+    .diff-flag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; background: #7a4300; color: #fff; font-size: 0.66rem; font-weight: 800; line-height: 1.35; white-space: nowrap; }
+    .field-value { font-size: 0.86rem; overflow-wrap: anywhere; }
+    .pending-list { display: grid; gap: 14px; }
+    .pending-item { border: 1px solid var(--hold-line); border-radius: 14px; padding: 16px; background: #fffaf3; }
+    .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 0.86rem; }
     .meta-grid .meta-item { display: grid; gap: 1px; }
     .meta-grid .meta-item.wide { grid-column: 1 / -1; }
-    .meta-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 800; }
+    .meta-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.045em; color: var(--muted); font-weight: 800; }
     .meta-value { overflow-wrap: anywhere; }
-    .hash-line { margin-top: 9px; padding: 7px 9px; background: #f4f6fb; border-radius: 8px; font-size: 0.78rem; word-break: break-all; color: #3c4961; }
+    .hash-line { margin-top: 9px; padding: 7px 9px; background: #f4f6fb; border-radius: 8px; font-size: 0.76rem; word-break: break-all; color: #3c4961; }
     .pending-actions { margin-top: 11px; }
+    .recent-list { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+    .recent-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid #e8edf5; }
+    .recent-row:last-child { border-bottom: 0; }
+    .recent-main { min-width: 0; display: grid; gap: 2px; }
+    .recent-vendor { font-weight: 750; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recent-sub { color: var(--muted); font-size: 0.77rem; overflow-wrap: anywhere; }
+    .recent-side { display: flex; align-items: center; gap: 10px; flex: none; }
+    .recent-amount { font-weight: 800; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid #e8ecf4; vertical-align: top; overflow-wrap: anywhere; }
-    th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8faff; }
+    th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8faff; }
     .table-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 9px; }
     .history-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 18px; }
     .history-header h3 { margin: 0; }
@@ -301,51 +295,72 @@
     .import-box { margin: 12px 0 0; }
     .import-row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
     details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel-soft); margin-top: 14px; }
-    summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
-    details pre { margin: 10px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; background: #f1f4fa; border-radius: 8px; padding: 10px; overflow-x: auto; }
-    .small { font-size: 0.82rem; }
-    footer { margin-top: 26px; color: var(--muted); font-size: 0.82rem; }
+    summary { cursor: pointer; font-weight: 750; font-size: 0.88rem; }
+    details pre { margin: 10px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 0.79rem; background: #f1f4fa; border-radius: 8px; padding: 10px; overflow-x: auto; }
+    .small { font-size: 0.81rem; }
+    footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #93a7c4; font-size: 0.8rem; }
     .footer-dot { margin: 0 4px; }
+    @media (max-width: 1080px) {
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workflow-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workflow-step:not(:last-child)::after { display: none; }
+    }
     @media (max-width: 1040px) {
       .check-layout { grid-template-columns: 1fr; }
       .verdict-card { position: static; max-height: none; overflow: visible; }
     }
     @media (max-width: 860px) {
-      .flow-list, .scenario-grid { grid-template-columns: 1fr; }
-      .flow-step:not(:last-child)::after { content: "↓"; right: 50%; top: auto; bottom: -12px; transform: translate(50%, 50%); }
+      .scenario-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 760px) {
       .app { padding: 18px 12px 34px; }
-      h1 { font-size: 1.75rem; }
+      h1 { font-size: 1.7rem; }
+      .topbar { align-items: flex-start; }
       .badges { justify-content: flex-start; }
+      .metric-card { padding: 13px 14px; }
+      .metric-value { font-size: 1.75rem; }
+      .workflow-list { grid-template-columns: 1fr; }
+      .workflow-step:not(:last-child)::after { content: "↓"; display: grid; right: 50%; top: auto; bottom: -14px; transform: translate(50%, 50%); box-shadow: 0 0 0 3px #fff; }
       .card { padding: 16px; border-radius: 14px; }
       .row { grid-template-columns: 1fr; }
       .compare-grid { grid-template-columns: 1fr; }
+      .case-decision { grid-template-columns: 1fr; }
       .meta-grid { grid-template-columns: 1fr; }
       .actions { align-items: stretch; }
       .actions .btn { flex: 1 1 auto; }
+      .case-amount { font-size: 1.75rem; }
       .history-table { min-width: 640px; }
       .vendors-table { min-width: 360px; }
       .tablist { width: 100%; }
       .tab { padding: 9px 12px; }
-      .flash { font-size: 0.88rem; }
+      .flash { font-size: 0.87rem; }
+      .recent-row { align-items: flex-start; }
+      .recent-side { flex-direction: column; align-items: flex-end; gap: 4px; }
+    }
+    @media (max-width: 460px) {
+      .metrics { grid-template-columns: 1fr; }
+      .brand-mark { width: 38px; height: 38px; }
+      .recent-side { flex-direction: row; align-items: center; }
     }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: 0.01ms !important;
-      }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="topbar">
-      <div>
-        <h1>Doppel</h1>
-        <p class="subtitle">Review risky supplier payments before they settle on Stellar.</p>
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.6 4.6 5.5v6c0 4.3 3 8.1 7.4 9.4 4.4-1.3 7.4-5.1 7.4-9.4v-6L12 2.6Z"/>
+            <path d="m8.7 12.1 2.2 2.2 4.4-4.7"/>
+          </svg>
+        </span>
+        <div>
+          <h1>Doppel</h1>
+          <p class="subtitle">Payment safety for Stellar supplier operations</p>
+        </div>
       </div>
       <div class="badges">
         <span class="badge local">Local</span>
@@ -360,26 +375,73 @@
     <div id="contractWarning" class="contract-warning"></div>
     <div id="flash" class="flash hidden" role="status" aria-live="polite"></div>
 
-    <section class="flow" aria-label="How Doppel works">
-      <ol class="flow-list">
-        <li class="flow-step">
-          <span class="flow-num">1</span>
-          <div><span class="flow-title">Check</span><span class="flow-detail">Match vendor, wallet, invoice number, date, amount, and line items against local records.</span></div>
+    <section class="metrics" aria-label="Payment overview">
+      <article class="metric-card held">
+        <div class="metric-top">
+          <span class="metric-label">Held for review</span>
+          <span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 1.8"/></svg></span>
+        </div>
+        <strong id="metricHeld" class="metric-value">0</strong>
+        <span id="metricHeldNote" class="metric-note">Awaiting approval</span>
+      </article>
+      <article class="metric-card paid">
+        <div class="metric-top">
+          <span class="metric-label">Paid today</span>
+          <span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.3 2.3 4.7-5"/></svg></span>
+        </div>
+        <strong id="metricPaid" class="metric-value">0</strong>
+        <span id="metricPaidNote" class="metric-note">Recorded in local ledger</span>
+      </article>
+      <article class="metric-card duplicates">
+        <div class="metric-top">
+          <span class="metric-label">Blocked duplicates</span>
+          <span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span>
+        </div>
+        <strong id="metricDuplicates" class="metric-value">0</strong>
+        <span id="metricDuplicatesNote" class="metric-note">Held on duplicate signals</span>
+      </article>
+      <article class="metric-card network">
+        <div class="metric-top">
+          <span class="metric-label">Network</span>
+          <span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z"/></svg></span>
+        </div>
+        <strong id="metricNetwork" class="metric-value">Testnet</strong>
+        <span id="metricNetworkNote" class="metric-note">Contract connected</span>
+      </article>
+    </section>
+
+    <section class="card workflow-card" aria-label="Payment safety flow">
+      <div class="workflow-head">
+        <div>
+          <h2>Payment safety flow</h2>
+          <p id="workflowCaption" class="hint">Waiting for an invoice. Try a sample scenario or open Check &amp; pay.</p>
+        </div>
+        <span id="workflowStatus" class="workflow-status">Waiting</span>
+      </div>
+      <ol id="workflowSteps" class="workflow-list">
+        <li id="flowReceived" class="workflow-step inactive">
+          <span class="flow-index">1</span>
+          <div><span class="workflow-title">Invoice received</span><span class="workflow-detail">Vendor, invoice number, and amount enter Doppel.</span></div>
         </li>
-        <li class="flow-step">
-          <span class="flow-num">2</span>
-          <div><span class="flow-title">Hold or Pay</span><span class="flow-detail">Clear invoices below the cap pay automatically on Stellar Testnet; risky or high-value invoices are held.</span></div>
+        <li id="flowChecked" class="workflow-step inactive">
+          <span class="flow-index">2</span>
+          <div><span class="workflow-title">Risk checked</span><span class="workflow-detail">Matched against history, vendors, wallet, and pending holds.</span></div>
         </li>
-        <li class="flow-step">
-          <span class="flow-num">3</span>
-          <div><span class="flow-title">Approve / Reject</span><span class="flow-detail">An authorized approver releases or rejects each held invoice in Soroban escrow.</span></div>
+        <li id="flowDecision" class="workflow-step inactive">
+          <span class="flow-index">3</span>
+          <div><span class="workflow-title">Payment decision</span><span class="workflow-detail">Clear below cap pays; risky or high-value payments are held.</span></div>
+        </li>
+        <li id="flowSettled" class="workflow-step inactive">
+          <span class="flow-index">4</span>
+          <div><span class="workflow-title">Settled</span><span class="workflow-detail">Funds move only after policy or approver approval on Stellar.</span></div>
         </li>
       </ol>
     </section>
 
     <nav class="tabs" aria-label="Doppel sections">
       <div id="tablist" class="tablist" role="tablist" aria-label="Sections">
-        <button type="button" class="tab" id="tab-check" role="tab" aria-controls="panel-check" aria-selected="true" tabindex="0">Check invoice</button>
+        <button type="button" class="tab" id="tab-overview" role="tab" aria-controls="panel-overview" aria-selected="true" tabindex="0">Overview</button>
+        <button type="button" class="tab" id="tab-check" role="tab" aria-controls="panel-check" aria-selected="false" tabindex="-1">Check &amp; pay</button>
         <button type="button" class="tab" id="tab-held" role="tab" aria-controls="panel-held" aria-selected="false" tabindex="-1">Held <span id="pendingCount" class="tab-count">0</span></button>
         <button type="button" class="tab" id="tab-history" role="tab" aria-controls="panel-history" aria-selected="false" tabindex="-1">History</button>
         <button type="button" class="tab" id="tab-vendors" role="tab" aria-controls="panel-vendors" aria-selected="false" tabindex="-1">Vendors</button>
@@ -387,21 +449,48 @@
     </nav>
 
     <main>
-      <section class="tab-panel" id="panel-check" role="tabpanel" aria-labelledby="tab-check">
-        <section class="card sample-panel" aria-labelledby="sampleHeading">
-          <div class="sample-head">
-            <div>
-              <h2 id="sampleHeading">Sample data</h2>
-              <p class="hint">Load a clean invoice, a disguised duplicate, and an above-cap invoice. Held samples appear with Approve and Reject actions; no JSON editing required.</p>
+      <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="overview-stack">
+          <section class="card sample-panel" aria-labelledby="sampleHeading">
+            <div class="sample-head">
+              <div>
+                <h2 id="sampleHeading">Sample scenarios</h2>
+                <p class="hint">Three one-click payment cases: a clean invoice, a disguised duplicate, and an above-cap invoice. No JSON editing required.</p>
+              </div>
+              <button type="button" id="loadSampleBtn" class="btn secondary small">Load sample data</button>
             </div>
-            <button type="button" id="loadSampleBtn" class="btn">Load sample data</button>
-          </div>
-          <p id="sampleStatus" class="inline-status" role="status" hidden></p>
-          <div id="sampleScenarios" class="scenario-grid" hidden></div>
-        </section>
+            <p id="sampleStatus" class="inline-status" role="status" hidden></p>
+            <div id="sampleScenarios" class="scenario-grid" hidden></div>
+          </section>
+
+          <section class="card" aria-labelledby="overviewHeldHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="overviewHeldHeading">Held payments requiring action</h2>
+                <p class="hint">Held payments stay in escrow until an approver rejects or releases them on Stellar Testnet.</p>
+              </div>
+              <button type="button" id="openHeldBtn" class="btn secondary small">Open held queue</button>
+            </div>
+            <div id="overviewPendingList" class="pending-list"></div>
+          </section>
+
+          <section class="card" aria-labelledby="overviewHistoryHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="overviewHistoryHeading">Recent payment history</h2>
+                <p class="hint">Payments that have settled and moved into the paid ledger.</p>
+              </div>
+              <button type="button" id="openHistoryBtn" class="btn secondary small">View all history</button>
+            </div>
+            <div id="overviewHistoryList" class="recent-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-check" role="tabpanel" aria-labelledby="tab-check" hidden>
         <div class="check-layout">
           <section class="card" aria-labelledby="invoiceHeading">
-            <h2 id="invoiceHeading">Invoice</h2>
+            <h2 id="invoiceHeading">Check &amp; pay invoice</h2>
             <p class="hint">Enter XLM and pick a date, or upload JSON. Wallet autofills from the vendor registry and stays editable.</p>
             <div id="exampleRow" class="example-row"></div>
             <form id="invoiceForm" class="form-grid" autocomplete="off" novalidate>
@@ -453,23 +542,24 @@
           </section>
 
           <section class="card verdict-card" id="resultCard" aria-labelledby="resultHeading">
-            <h2 id="resultHeading">Verdict</h2>
+            <h2 id="resultHeading">Payment decision</h2>
             <p class="hint">Plain-language reasons and side-by-side comparisons for holds.</p>
             <div id="resultEmpty" class="empty-state">
-              <p>Use <strong>Load sample data</strong> above, or enter an invoice on the left, to see a verdict, reason codes, and side-by-side invoice comparisons.</p>
+              <p>Use <strong>Overview → Try scenario</strong>, or enter an invoice on the left, to see a verdict, reason codes, and side-by-side invoice comparisons.</p>
               <ol>
                 <li>Check an invoice against local paid and pending records.</li>
                 <li>Clear invoices pay automatically; suspicious or above-cap invoices are held.</li>
-                <li>Approve or reject held invoices from the Held tab or the sample cards above.</li>
+                <li>Approve or reject held invoices from the Held queue.</li>
               </ol>
             </div>
             <div id="result" role="region" aria-live="polite" aria-busy="false"></div>
           </section>
         </div>
       </section>
+
       <section class="tab-panel" id="panel-held" role="tabpanel" aria-labelledby="tab-held" hidden>
         <section class="card">
-          <h2>Pending held invoices</h2>
+          <h2>Held payments requiring action</h2>
           <p class="hint">Held invoices are reviewed here. Approve and reject are <strong>testnet</strong> actions signed by the server-side approver identity.</p>
           <div id="pendingList" class="pending-list"></div>
         </section>
@@ -540,19 +630,20 @@
     const $ = (id) => document.getElementById(id);
     let state = null;
     let busy = false;
-    let activeTab = "check";
+    let activeTab = "overview";
     let pendingActionButtons = [];
     let sampleActionButtons = [];
     const rejectedHashes = new Set();
     let loadingButton = null;
 
-    const TAB_NAMES = ["check", "held", "history", "vendors"];
+    const TAB_NAMES = ["overview", "check", "held", "history", "vendors"];
     const FIELD_IDS = ["vendor", "number", "amount", "issued_day", "wallet"];
     const REASON_LABELS = {
       vendor_not_registered: "Unregistered vendor",
       wallet_mismatch: "Wallet mismatch",
       duplicate_number: "Duplicate invoice number",
-      similar_recent_invoice: "Similar recent invoice"
+      similar_recent_invoice: "Similar recent invoice",
+      above_cap: "Above auto-pay cap"
     };
     const COMPARE_FIELDS = [
       ["vendor", "Vendor"],
@@ -699,7 +790,255 @@
         else if (event.key === "End") nextIndex = TAB_NAMES.length - 1;
         setActiveTab(TAB_NAMES[nextIndex], true);
       });
-      setActiveTab("check", false);
+      setActiveTab("overview", false);
+    }
+
+    function displayNetworkName(network) {
+      const raw = String(network || "testnet").trim();
+      const lower = raw.toLowerCase();
+      if (lower === "testnet") return "Testnet";
+      if (lower === "public" || lower === "mainnet" || lower === "pubnet") return "Public";
+      if (lower === "futurenet") return "Futurenet";
+      return raw || "Testnet";
+    }
+
+    function normalizeInvoiceNumber(value) {
+      const chars = Array.from(String(value === undefined || value === null ? "" : value).toUpperCase());
+      const digits = new Set(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+      let out = "";
+      let index = 0;
+      while (index < chars.length) {
+        const character = chars[index];
+        if (digits.has(character)) {
+          let run = "";
+          while (index < chars.length && digits.has(chars[index])) {
+            run += chars[index];
+            index += 1;
+          }
+          const trimmed = run.replace(/^0+/, "");
+          out += trimmed || "0";
+        } else {
+          if (/[\p{L}\p{N}]/u.test(character)) out += character;
+          index += 1;
+        }
+      }
+      return out;
+    }
+
+    function parseStroops(value) {
+      const raw = String(value === undefined || value === null ? "" : value).trim();
+      if (!/^\d+$/.test(raw)) return null;
+      try {
+        return BigInt(raw);
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function configuredAutoCap() {
+      if (!state) return null;
+      return parseStroops(state.max_auto_amount);
+    }
+
+    function isAboveCap(invoice) {
+      if (!invoice) return false;
+      const amount = parseStroops(invoice.amount);
+      const cap = configuredAutoCap();
+      return amount !== null && cap !== null && amount > cap;
+    }
+
+    function aboveCapPlain(invoice) {
+      const cap = state && state.max_auto_amount !== undefined && state.max_auto_amount !== null
+        ? stroopsToXlm(state.max_auto_amount) + " XLM"
+        : "the configured";
+      return "Amount " + stroopsToXlm(invoice.amount) + " XLM is above the " + cap + " auto-pay cap. An approver must release payment.";
+    }
+
+    function duplicateInvoiceFor(entry) {
+      if (!entry || !entry.invoice || !state) return null;
+      const invoice = entry.invoice;
+      const vendor = normalizeVendorName(invoice.vendor);
+      const number = normalizeInvoiceNumber(invoice.number);
+      if (!vendor || !number) return null;
+      const history = Array.isArray(state.history) ? state.history : [];
+      for (const earlier of history) {
+        if (normalizeVendorName(earlier.vendor) === vendor && normalizeInvoiceNumber(earlier.number) === number) {
+          return { invoice: earlier, source: "paid_history", source_label: "Paid history" };
+        }
+      }
+      const pending = Array.isArray(state.pending) ? state.pending : [];
+      for (const other of pending) {
+        if (!other || other.hash === entry.hash || !other.invoice) continue;
+        const earlier = other.invoice;
+        if (normalizeVendorName(earlier.vendor) === vendor && normalizeInvoiceNumber(earlier.number) === number) {
+          return { invoice: earlier, source: "pending", source_label: "Pending held invoice" };
+        }
+      }
+      return null;
+    }
+
+    function caseReasons(entry) {
+      const reasons = Array.isArray(entry && entry.reasons) ? entry.reasons.slice() : [];
+      const invoice = entry && entry.invoice ? entry.invoice : {};
+      if (!reasons.some((reason) => reason && reason.code === "duplicate_number")) {
+        const duplicate = duplicateInvoiceFor(entry);
+        if (duplicate) {
+          const earlier = duplicate.invoice;
+          reasons.push({
+            code: "duplicate_number",
+            plain: "Vendor and invoice number \"" + (invoice.number || "") + "\" match earlier " + duplicate.source_label.toLowerCase() + " invoice \"" + (earlier.number || "") + "\" from " + (earlier.vendor || "the same vendor") + "."
+          });
+        }
+      }
+      if (isAboveCap(invoice) && !reasons.some((reason) => reason && reason.code === "above_cap")) {
+        reasons.push({ code: "above_cap", plain: aboveCapPlain(invoice) });
+      }
+      return reasons;
+    }
+
+    function caseComparisons(entry) {
+      if (!entry) return [];
+      const comparisons = Array.isArray(entry.comparisons) ? entry.comparisons.slice() : [];
+      if (comparisons.length === 0) {
+        const duplicate = duplicateInvoiceFor(entry);
+        if (duplicate) {
+          const invoice = entry.invoice || {};
+          const earlier = duplicate.invoice || {};
+          const days = Math.abs(Number(invoice.issued_day) - Number(earlier.issued_day));
+          comparisons.push({
+            source: duplicate.source,
+            source_label: duplicate.source_label,
+            reason_code: "duplicate_number",
+            days_apart: Number.isFinite(days) ? days : 0,
+            item_similarity: 0,
+            invoice: earlier
+          });
+        }
+      }
+      return comparisons;
+    }
+
+    function recommendedAction(reasons, comparisons) {
+      const codes = new Set((reasons || []).map((reason) => reason && reason.code).filter(Boolean));
+      if (codes.has("duplicate_number") || codes.has("similar_recent_invoice")) {
+        return { label: "Reject payment", kind: "reject", text: "Reject payment and confirm with the vendor whether a new invoice was actually issued." };
+      }
+      if (codes.has("wallet_mismatch")) {
+        return { label: "Reject payment", kind: "reject", text: "Reject payment, verify the payee wallet with the vendor, and reissue the invoice with the registered wallet." };
+      }
+      if (codes.has("vendor_not_registered")) {
+        return { label: "Reject payment", kind: "reject", text: "Reject payment and register the vendor before paying this invoice." };
+      }
+      if (codes.has("above_cap")) {
+        return { label: "Approve payment", kind: "approve", text: "Verify the invoice and purchase order, then approve payment if it is legitimate." };
+      }
+      return { label: "Review payment", kind: "review", text: "Review the invoice details and related comparison, then approve or reject payment." };
+    }
+
+    function riskKicker(reasons) {
+      const codes = new Set((reasons || []).map((reason) => reason && reason.code).filter(Boolean));
+      if (codes.has("duplicate_number") || codes.has("similar_recent_invoice") || codes.has("wallet_mismatch") || codes.has("vendor_not_registered")) {
+        return { text: "High-risk payment", kind: "high" };
+      }
+      if (codes.has("above_cap")) return { text: "High-value payment", kind: "value" };
+      return { text: "Approval required", kind: "review" };
+    }
+
+    const WORKFLOW_STAGES = {
+      waiting: {
+        steps: ["inactive", "inactive", "inactive", "inactive"],
+        status: "Waiting",
+        statusKind: "",
+        caption: "Waiting for an invoice. Try a sample scenario or open Check & pay."
+      },
+      checking: {
+        steps: ["done", "active checking", "inactive", "inactive"],
+        status: "Checking",
+        statusKind: "checking",
+        caption: "Checking vendor registry, payout wallet, duplicate numbers, and recent invoice history."
+      },
+      clear: {
+        steps: ["done", "done", "active clear", "inactive"],
+        status: "Clear to pay",
+        statusKind: "clear",
+        caption: "No hold signals found. This invoice can be paid below the escrow auto-pay cap."
+      },
+      hold_preview: {
+        steps: ["done", "done", "active held", "inactive"],
+        status: "Approval required",
+        statusKind: "held",
+        caption: "Hold signals or the auto-pay cap require an approver before funds can settle."
+      },
+      submitting: {
+        steps: ["done", "done", "active checking", "active checking"],
+        status: "Submitting",
+        statusKind: "checking",
+        caption: "Submitting the payment decision to the escrow contract on Stellar Testnet."
+      },
+      held: {
+        steps: ["done", "done", "active held", "inactive"],
+        status: "Held",
+        statusKind: "held",
+        caption: "Stored in the pending queue. Approve or reject payment from Held payments."
+      },
+      paid: {
+        steps: ["done", "done", "active paid", "active paid"],
+        status: "Settled",
+        statusKind: "paid",
+        caption: "Payment settled on Stellar Testnet and was recorded in the paid history."
+      },
+      rejected: {
+        steps: ["done", "done", "active rejected", "inactive"],
+        status: "Rejected",
+        statusKind: "rejected",
+        caption: "Payment was rejected. No funds moved."
+      },
+      error: {
+        steps: ["done", "active checking", "inactive", "inactive"],
+        status: "Error",
+        statusKind: "error",
+        caption: "The last action did not complete. Review the error and try again."
+      }
+    };
+
+    function setWorkflow(stageName, caption, statusLabel) {
+      const stage = WORKFLOW_STAGES[stageName] || WORKFLOW_STAGES.waiting;
+      const ids = ["flowReceived", "flowChecked", "flowDecision", "flowSettled"];
+      for (let index = 0; index < ids.length; index += 1) {
+        const node = $(ids[index]);
+        if (node) node.className = "workflow-step " + stage.steps[index];
+      }
+      const statusNode = $("workflowStatus");
+      if (statusNode) {
+        statusNode.textContent = statusLabel || stage.status;
+        statusNode.className = "workflow-status" + (stage.statusKind ? " " + stage.statusKind : "");
+      }
+      const captionNode = $("workflowCaption");
+      if (captionNode) captionNode.textContent = caption || stage.caption;
+    }
+
+    function renderMetrics() {
+      const pending = state && Array.isArray(state.pending) ? state.pending : [];
+      const history = state && Array.isArray(state.history) ? state.history : [];
+      const duplicates = pending.filter((entry) =>
+        caseReasons(entry).some((reason) => reason && reason.code === "duplicate_number")
+      ).length;
+      $("metricHeld").textContent = String(pending.length);
+      $("metricHeldNote").textContent = pending.length === 0
+        ? "Nothing waiting for approval"
+        : pending.length === 1 ? "1 payment waiting for approval" : pending.length + " payments waiting for approval";
+      $("metricPaid").textContent = String(history.length);
+      $("metricPaidNote").textContent = history.length === 0
+        ? "No paid invoices in the ledger"
+        : history.length === 1 ? "1 payment in the local ledger" : history.length + " payments in the local ledger";
+      $("metricDuplicates").textContent = String(duplicates);
+      $("metricDuplicatesNote").textContent = duplicates === 0
+        ? "No duplicate holds detected"
+        : duplicates === 1 ? "1 payment held on a duplicate signal" : duplicates + " payments held on duplicate signals";
+      $("metricNetwork").textContent = displayNetworkName(state && state.network);
+      $("metricNetworkNote").textContent = state && state.contract_configured
+        ? "Contract connected"
+        : "Contract not configured";
     }
 
     function clearFlash() {
@@ -1058,68 +1397,74 @@
       container.hidden = false;
       for (const sample of samples) {
         const invoice = sample.invoice || {};
-        const pendingEntry = pendingEntryForHash(sample.hash);
         const status = rejectedHashes.has(sample.hash) ? "Rejected" : sample.status;
         const card = el("article",
-          "scenario-card" + (status === "Held" ? " is-held" : status === "Paid" ? " is-paid" : ""));
-        const head = el("div", "scenario-head");
-        head.append(el("h3", null, sample.title));
+          "scenario-card" +
+          (status === "Held" ? " is-held" : status === "Paid" ? " is-paid" : status === "Rejected" ? " is-rejected" : ""));
+        const top = el("div", "scenario-top");
+        top.append(el("h3", "scenario-title", sample.title));
         if (status === "Ready") {
-          head.append(sample.key === "clean" ? statusBadge("Clear") : el("span", "badge warn", "Expected Hold"));
+          top.append(sample.key === "clean" ? statusBadge("Clear") : el("span", "badge warn", "Expected hold"));
         } else {
-          head.append(statusBadge(status));
+          top.append(statusBadge(status));
         }
-        card.append(head);
+        card.append(top);
+
+        const amount = el("div", "scenario-amount");
+        amount.textContent = stroopsToXlm(invoice.amount);
+        amount.append(el("span", null, "XLM"));
+        card.append(amount);
         card.append(el("p", "scenario-description", sample.description || ""));
 
         const meta = el("div", "scenario-meta");
-        const vendorLine = el("div");
+        const vendorLine = el("span");
         vendorLine.append(el("strong", null, "Vendor: "), el("span", null, invoice.vendor || "—"));
-        const invoiceLine = el("div");
-        invoiceLine.append(
-          el("strong", null, "Invoice: "),
-          el("span", null, (invoice.number || "—") + " · " + stroopsToXlm(invoice.amount) + " XLM")
-        );
+        const invoiceLine = el("span");
+        invoiceLine.append(el("strong", null, "Invoice: "), el("span", null, invoice.number || "—"));
         meta.append(vendorLine, invoiceLine);
         card.append(meta);
 
         const actions = el("div", "scenario-actions");
-        const loadBtn = el("button", "btn secondary small", "Load & check");
-        loadBtn.type = "button";
-        loadBtn.disabled = busy;
-        loadBtn.addEventListener("click", async () => {
-          if (busy) return;
-          clearFlash();
-          setActiveTab("check", false);
-          fillForm(invoice);
-          resetResult();
-          await runCheck();
-        });
-        actions.append(loadBtn);
-
-        const statusNode = el("p", "inline-status");
-        statusNode.hidden = true;
-        setAttr(statusNode, "role", "status");
-        if (pendingEntry) {
-          const approveBtn = el("button", "btn small", "Approve on testnet");
-          approveBtn.type = "button";
-          const rejectBtn = el("button", "btn danger small", "Reject on testnet");
-          rejectBtn.type = "button";
-          approveBtn.disabled = busy;
-          rejectBtn.disabled = busy;
-          approveBtn.addEventListener("click", () => runPendingAction("approve", pendingEntry, approveBtn, rejectBtn, statusNode));
-          rejectBtn.addEventListener("click", () => runPendingAction("reject", pendingEntry, approveBtn, rejectBtn, statusNode));
-          actions.append(approveBtn, rejectBtn);
-          sampleActionButtons.push(approveBtn, rejectBtn);
-        } else if (sample.key !== "clean" && status === "Ready") {
-          const hint = el("p", "hint small", "Use Load sample data to seed sample history and prepare held queue actions.");
-          hint.style.margin = "0";
-          card.append(hint);
-        }
-
-        card.append(actions, statusNode);
+        const tryBtn = el("button", "btn secondary small", "Try scenario");
+        tryBtn.type = "button";
+        tryBtn.disabled = busy;
+        tryBtn.addEventListener("click", () => runTryScenario(sample, tryBtn));
+        actions.append(tryBtn);
+        sampleActionButtons.push(tryBtn);
+        card.append(actions);
         container.append(card);
       }
+    }
+
+    async function runTryScenario(sample, triggerButton) {
+      if (busy || !sample) return;
+      clearFlash();
+      const status = $("sampleStatus");
+      setBusy(true, triggerButton || null, "Preparing…");
+      let failed = null;
+      try {
+        if (!state || !state.sample_history_seeded) {
+          setInlineStatus(status, "Seeding sample history and pending holds…", "loading");
+          await postJson("/api/sample-data", {});
+          await refreshState();
+        }
+      } catch (error) {
+        failed = error;
+      } finally {
+        setBusy(false);
+      }
+      if (failed) {
+        setInlineStatus(status, failed.message, "error");
+        showFlash(failed.message, true);
+        return;
+      }
+      const samples = state && Array.isArray(state.samples) ? state.samples : [];
+      const current = samples.find((item) => item.key === sample.key) || sample;
+      setInlineStatus(status, "Scenario ready: " + current.title, "success");
+      fillForm(current.invoice || {});
+      resetResult();
+      setActiveTab("check", false);
+      await runCheck();
     }
 
     async function runLoadSampleData() {
@@ -1155,6 +1500,7 @@
       if (cleanInvoice) {
         fillForm(cleanInvoice);
         resetResult();
+        setActiveTab("check", false);
         await runCheck();
       }
     }
@@ -1222,11 +1568,24 @@
       root.replaceChildren();
       $("resultEmpty").style.display = "none";
       setAttr(root, "aria-busy", "false");
-      setResultCardState(data.is_hold ? "hold" : "clear");
+      const invoice = data.invoice || {};
+      const chainStatus = action === "pay" && data.status ? String(data.status) : "";
+      const effectiveAboveCap = isAboveCap(invoice) && !(chainStatus && chainStatus.toLowerCase() !== "held");
+      const approvalNeeded = Boolean(data.is_hold) || effectiveAboveCap;
+      setResultCardState(approvalNeeded ? "hold" : "clear");
+
+      const reasons = Array.isArray(data.reasons) ? data.reasons.slice() : [];
+      if (effectiveAboveCap && !reasons.some((reason) => reason && reason.code === "above_cap")) {
+        reasons.push({ code: "above_cap", plain: aboveCapPlain(invoice) });
+      }
+      const comparisons = Array.isArray(data.comparisons) ? data.comparisons : [];
 
       const head = el("div", "result-head");
-      head.append(el("span", "verdict " + (data.is_hold ? "hold" : "clear"), data.is_hold ? "HOLD" : "CLEAR"));
-      head.append(el("h3", "result-title", data.is_hold ? "Review before paying" : "No duplicate signals found"));
+      head.append(el("span", "verdict " + (approvalNeeded ? "hold" : "clear"), approvalNeeded ? "HOLD" : "CLEAR"));
+      const resultTitle = data.is_hold
+        ? "Review before paying"
+        : effectiveAboveCap ? "Above auto-pay cap — approval required" : "No duplicate signals found";
+      head.append(el("h3", "result-title", resultTitle));
       if (data.vendor_id) head.append(el("span", "vendor-chip", "Vendor: " + data.vendor_id));
       root.append(head);
 
@@ -1235,11 +1594,12 @@
         box.append(el("strong", null, "On-chain result"));
         const statusRow = el("div", "status-line");
         statusRow.append(statusBadge(data.status));
-        if (data.status === "Held") {
+        const statusLower = String(data.status).toLowerCase();
+        if (statusLower === "held") {
           statusRow.append(el("span", "small", "Stored in pending; an approver must approve or reject it on testnet."));
-        } else if (data.status === "Paid") {
+        } else if (statusLower === "paid") {
           statusRow.append(el("span", "small", "Payment recorded in paid history."));
-        } else if (data.status === "Rejected") {
+        } else if (statusLower === "rejected") {
           statusRow.append(el("span", "small", "No funds moved; this invoice will not be paid."));
         }
         box.append(statusRow);
@@ -1249,12 +1609,12 @@
         root.append(box);
       }
 
-      if (data.is_hold) {
+      if (approvalNeeded) {
         const panel = el("section", "why-held");
         panel.append(el("h3", null, "Why was this held?"));
-        if (Array.isArray(data.reasons) && data.reasons.length > 0) {
+        if (reasons.length > 0) {
           const list = el("ul", "reasons");
-          for (const reason of data.reasons) {
+          for (const reason of reasons) {
             const item = el("li", "reason-item");
             const reasonHead = el("div", "reason-head");
             reasonHead.append(el("code", "reason-code", reason.code));
@@ -1267,10 +1627,10 @@
           panel.append(el("p", "hint small", "A hold signal fired, but no details were returned."));
         }
 
-        if (Array.isArray(data.comparisons) && data.comparisons.length > 0) {
+        if (comparisons.length > 0) {
           panel.append(el("h4", null, "Related invoice side by side"));
           const wrap = el("div", "compare-wrap");
-          for (const comparison of data.comparisons) {
+          for (const comparison of comparisons) {
             const block = el("div");
             const overlap = Math.round((comparison.item_similarity || 0) * 100);
             const sourceLabel = comparison.source_label
@@ -1282,75 +1642,208 @@
               " · " + comparison.days_apart + " day(s) apart · " + overlap + "% item overlap");
             block.append(meta);
             const grid = el("div", "compare-grid");
-            grid.append(renderCompareCard("New invoice", data.invoice, comparison.invoice));
-            grid.append(renderCompareCard("Related invoice — " + sourceLabel, comparison.invoice, data.invoice));
+            grid.append(renderCompareCard("New invoice", invoice, comparison.invoice));
+            grid.append(renderCompareCard("Related invoice — " + sourceLabel, comparison.invoice, invoice));
             block.append(grid);
             wrap.append(block);
           }
           wrap.append(el("p", "hint small", "Fields marked Differs are different between the new invoice and the related earlier invoice."));
           panel.append(wrap);
-        } else {
+        } else if (reasons.some((reason) => reason && reason.code !== "above_cap")) {
           panel.append(el("p", "hint small", "No earlier invoice matched; this hold comes from the vendor name or payout wallet check."));
         }
         root.append(panel);
       } else {
         root.append(el("p", "hint small", "No vendor, wallet, duplicate-number, or similar-recent-invoice signals fired. This invoice is clear to pay below the escrow cap."));
       }
+
+      if (chainStatus) {
+        const lowerStatus = chainStatus.toLowerCase();
+        if (lowerStatus === "paid") setWorkflow("paid");
+        else if (lowerStatus === "held") setWorkflow("held");
+        else if (lowerStatus === "rejected") setWorkflow("rejected");
+        else setWorkflow("submitting");
+      } else if (approvalNeeded) {
+        if (effectiveAboveCap && !data.is_hold) {
+          setWorkflow("hold_preview", "Above the auto-pay cap. Escrow will hold this payment for approval.");
+        } else {
+          setWorkflow("hold_preview");
+        }
+      } else {
+        setWorkflow("clear");
+      }
+    }
+
+    function buildPendingCard(entry) {
+      const invoice = entry.invoice || {};
+      const reasons = caseReasons(entry);
+      const comparisons = caseComparisons(entry);
+      const kicker = riskKicker(reasons);
+      const recommendation = recommendedAction(reasons, comparisons);
+      const card = el("article", "case-card");
+      const top = el("div", "case-top");
+      const info = el("div", "case-info");
+      info.append(el("span", "case-kicker " + kicker.kind, kicker.text));
+      info.append(el("h3", "case-vendor", invoice.vendor || "Unknown vendor"));
+      info.append(el("div", "case-meta",
+        "Invoice " + displayValue(invoice.number) +
+        " · Issued " + displayValue(issuedDayToDate(invoice.issued_day)) +
+        " · Payout " + shortWallet(invoice.wallet)));
+      top.append(info);
+      const side = el("div", "case-side");
+      side.append(statusBadge("Held"));
+      const amountNode = el("div", "case-amount", stroopsToXlm(invoice.amount));
+      amountNode.append(el("small", null, "XLM"));
+      side.append(amountNode);
+      top.append(side);
+      card.append(top);
+
+      const why = el("div", "case-reasons");
+      why.append(el("span", "case-label", "Held because:"));
+      const bullets = el("ul", "case-bullets");
+      if (reasons.length === 0) {
+        bullets.append(el("li", null, "Waiting for manual approval by an operator or approver."));
+      } else {
+        for (const reason of reasons) {
+          const item = el("li");
+          item.append(el("span", null, (REASON_LABELS[reason.code] || "Hold reason") + ". "));
+          if (reason.plain) item.append(el("span", null, reason.plain + " "));
+          item.append(el("code", "reason-code", reason.code));
+          bullets.append(item);
+        }
+      }
+      why.append(bullets);
+      card.append(why);
+
+      const decision = el("div", "case-decision");
+      const related = el("div");
+      related.append(el("span", "case-label", "Related invoice"));
+      if (comparisons.length > 0) {
+        const comparison = comparisons[0];
+        const earlier = comparison.invoice || {};
+        const overlap = Math.round((comparison.item_similarity || 0) * 100);
+        const parts = [
+          displayValue(earlier.number),
+          earlier.vendor || "Unknown vendor",
+          stroopsToXlm(earlier.amount) + " XLM",
+          String(comparison.days_apart === undefined ? "—" : comparison.days_apart) + " day(s) apart",
+          overlap + "% item overlap"
+        ];
+        related.append(el("div", "decision-line", parts.join(" · ")));
+      } else {
+        related.append(el("div", "decision-line", "No matching earlier invoice."));
+      }
+      decision.append(related);
+
+      const rec = el("div");
+      rec.append(el("span", "case-label", "Recommended action"));
+      const recLine = el("div", "decision-line");
+      recLine.append(el("span", "recommendation " + recommendation.kind, recommendation.label));
+      recLine.append(el("span", null, recommendation.text));
+      rec.append(recLine);
+      decision.append(rec);
+      card.append(decision);
+
+      const actions = el("div", "actions pending-actions case-actions");
+      const rejectBtn = el("button", "btn danger small", "Reject payment");
+      rejectBtn.type = "button";
+      const approveBtn = el("button", "btn small", "Approve payment");
+      approveBtn.type = "button";
+      rejectBtn.disabled = busy;
+      approveBtn.disabled = busy;
+      const status = el("p", "inline-status");
+      status.hidden = true;
+      setAttr(status, "role", "status");
+      rejectBtn.addEventListener("click", () => runPendingAction("reject", entry, approveBtn, rejectBtn, status));
+      approveBtn.addEventListener("click", () => runPendingAction("approve", entry, approveBtn, rejectBtn, status));
+      actions.append(rejectBtn, approveBtn);
+      card.append(actions, status);
+
+      const details = el("details", "case-raw");
+      details.append(el("summary", null, "Invoice details"));
+      const meta = el("div", "meta-grid");
+      meta.append(
+        metaItem("Invoice number", displayValue(invoice.number)),
+        metaItem("Amount", stroopsToXlm(invoice.amount) + " XLM"),
+        metaItem("Issued", displayValue(issuedDayToDate(invoice.issued_day))),
+        metaItem("Vendor ID", displayValue(entry.vendor_id)),
+        metaItem("Payout wallet", displayValue(invoice.wallet)),
+        metaItem("Line items", formatItems(invoice.items), true),
+        metaItem("Raw amount", displayValue(invoice.amount) + " stroops")
+      );
+      details.append(meta);
+      details.append(el("div", "hash-line mono", entry.hash));
+      for (const comparison of comparisons) {
+        const block = el("div", "compare-wrap");
+        const sourceLabel = comparison.source_label
+          ? String(comparison.source_label).toLowerCase()
+          : "an earlier invoice";
+        block.append(el("div", "compare-meta",
+          "Compared with " + sourceLabel +
+          " · matched by " + comparison.reason_code +
+          " · " + comparison.days_apart + " day(s) apart"));
+        const grid = el("div", "compare-grid");
+        grid.append(renderCompareCard("New invoice", invoice, comparison.invoice));
+        grid.append(renderCompareCard("Related invoice — " + sourceLabel, comparison.invoice, invoice));
+        block.append(grid);
+        details.append(block);
+      }
+      card.append(details);
+
+      pendingActionButtons.push(rejectBtn, approveBtn);
+      return card;
     }
 
     function renderPending() {
-      const list = $("pendingList");
-      list.replaceChildren();
+      const overview = $("overviewPendingList");
+      const queue = $("pendingList");
+      overview.replaceChildren();
+      queue.replaceChildren();
       pendingActionButtons = [];
       const pending = state && Array.isArray(state.pending) ? state.pending : [];
       const count = $("pendingCount");
       count.textContent = String(pending.length);
       count.className = "tab-count" + (pending.length > 0 ? " active" : "");
       if (pending.length === 0) {
-        const empty = el("div", "empty-state compact");
-        empty.append(el("p", "empty", "No invoices awaiting approval."));
-        empty.append(el("p", "hint small", "Held invoices appear here after Check and pay."));
-        list.append(empty);
+        const overviewEmpty = el("div", "empty-state compact");
+        overviewEmpty.append(el("p", "empty", "No payments require approval."));
+        overviewEmpty.append(el("p", "hint small", "Held payments appear here with their reasons and recommended action."));
+        overview.append(overviewEmpty);
+        const queueEmpty = el("div", "empty-state compact");
+        queueEmpty.append(el("p", "empty", "No invoices awaiting approval."));
+        queueEmpty.append(el("p", "hint small", "Held invoices appear here after Check and pay."));
+        queue.append(queueEmpty);
         return;
       }
       for (const entry of pending) {
-        const invoice = entry.invoice || {};
-        const card = el("article", "pending-item");
-        const head = el("div", "pending-head");
-        head.append(el("strong", null, (invoice.vendor || "Unknown vendor") + " · " + (invoice.number || "")));
-        head.append(statusBadge("Held"));
-        card.append(head);
+        overview.append(buildPendingCard(entry));
+        queue.append(buildPendingCard(entry));
+      }
+    }
 
-        const meta = el("div", "meta-grid");
-        meta.append(
-          metaItem("Amount", stroopsToXlm(invoice.amount) + " XLM"),
-          metaItem("Date", issuedDayToDate(invoice.issued_day)),
-          metaItem("Vendor ID", entry.vendor_id),
-          metaItem("Payout wallet", invoice.wallet || "—"),
-          metaItem("Items", formatItems(invoice.items), true)
-        );
-        card.append(meta);
-
-        const hashLine = el("div", "hash-line mono");
-        hashLine.textContent = entry.hash;
-        card.append(hashLine);
-
-        const actions = el("div", "actions pending-actions");
-        const approveBtn = el("button", "btn small", "Approve on testnet");
-        approveBtn.type = "button";
-        const rejectBtn = el("button", "btn danger small", "Reject on testnet");
-        rejectBtn.type = "button";
-        approveBtn.disabled = busy;
-        rejectBtn.disabled = busy;
-        const status = el("p", "inline-status");
-        status.hidden = true;
-        setAttr(status, "role", "status");
-        approveBtn.addEventListener("click", () => runPendingAction("approve", entry, approveBtn, rejectBtn, status));
-        rejectBtn.addEventListener("click", () => runPendingAction("reject", entry, approveBtn, rejectBtn, status));
-        actions.append(approveBtn, rejectBtn);
-        card.append(actions, status);
-        pendingActionButtons.push(approveBtn, rejectBtn);
-        list.append(card);
+    function renderRecentHistory() {
+      const container = $("overviewHistoryList");
+      container.replaceChildren();
+      const history = state && Array.isArray(state.history) ? state.history : [];
+      if (history.length === 0) {
+        const empty = el("div", "empty-state compact");
+        empty.append(el("p", "empty", "No settled payments yet."));
+        empty.append(el("p", "hint small", "Paid invoices appear here and in the full history."));
+        container.append(empty);
+        return;
+      }
+      const recent = history.slice(-4).reverse();
+      for (const invoice of recent) {
+        const row = el("div", "recent-row");
+        const main = el("div", "recent-main");
+        main.append(el("span", "recent-vendor", invoice.vendor || "Unknown vendor"));
+        main.append(el("span", "recent-sub",
+          displayValue(invoice.number) + " · " + displayValue(issuedDayToDate(invoice.issued_day))));
+        const side = el("div", "recent-side");
+        side.append(el("span", "recent-amount", stroopsToXlm(invoice.amount) + " XLM"));
+        side.append(statusBadge("Paid"));
+        row.append(main, side);
+        container.append(row);
       }
     }
 
@@ -1359,12 +1852,19 @@
       const verb = action === "approve" ? "Approve" : "Reject";
       const number = entry && entry.invoice ? entry.invoice.number : "";
       const question = action === "approve"
-        ? "Approve invoice " + number + " on Stellar Testnet and release payment?"
-        : "Reject invoice " + number + " on Stellar Testnet?";
+        ? "Approve payment for invoice " + number + " on Stellar Testnet and release funds?"
+        : "Reject payment for invoice " + number + " on Stellar Testnet?";
       if (!confirm(question + "\n\nHash: " + entry.hash)) return;
 
       clearFlash();
       setBusy(true, action === "approve" ? approveBtn : rejectBtn, action === "approve" ? "Approving…" : "Rejecting…");
+      setWorkflow(
+        "submitting",
+        action === "approve"
+          ? "Approving payment and submitting the release to the escrow contract on Stellar Testnet."
+          : "Submitting the rejection to Stellar Testnet; no funds will move.",
+        action === "approve" ? "Approving" : "Rejecting"
+      );
       setInlineStatus(status, "Submitting " + verb.toLowerCase() + " to Stellar Testnet…", "loading");
       try {
         const data = await postJson("/api/" + action, { hash: entry.hash });
@@ -1373,7 +1873,18 @@
         const message = data.message || (verb + " succeeded on " + network + ".");
         showFlash(message, false, transactionInfo(data.tx_hash, network), data.status || (action === "approve" ? "Paid" : "Rejected"));
         await refreshState();
+        const outcome = String(data.status || (action === "approve" ? "Paid" : "Rejected")).toLowerCase();
+        if (outcome === "rejected") {
+          setWorkflow("rejected", "Payment rejected on " + displayNetworkName(network) + ". No funds moved.");
+        } else if (outcome === "paid") {
+          setWorkflow("paid", "Payment approved and settled on " + displayNetworkName(network) + ".");
+        } else if (outcome === "held") {
+          setWorkflow("held");
+        } else {
+          setWorkflow("submitting");
+        }
       } catch (error) {
+        setWorkflow("error", (action === "approve" ? "Approval" : "Rejection") + " failed: " + error.message);
         setInlineStatus(status, error.message, "error");
         showFlash(error.message, true);
       } finally {
@@ -1444,12 +1955,13 @@
 
     function renderHeader() {
       const network = String(state.network || "testnet");
+      const networkLabel = displayNetworkName(network);
       const networkBadge = $("networkBadge");
-      networkBadge.className = "badge " + (network.toLowerCase() === "testnet" ? "testnet" : "local");
-      networkBadge.textContent = network.toLowerCase() === "testnet" ? "Testnet" : "Network: " + network;
+      networkBadge.className = "badge " + (networkLabel === "Testnet" ? "testnet" : "local");
+      networkBadge.textContent = networkLabel;
       const badge = $("contractBadge");
       if (state.contract_configured) {
-        badge.className = "badge";
+        badge.className = "badge muted";
         badge.textContent = "Contract: " + shortHash(state.contract_id);
         badge.title = state.contract_id;
       } else {
@@ -1475,10 +1987,12 @@
         if (!response.ok) throw new Error(data && data.error ? data.error : "Could not load state");
         state = data;
         renderHeader();
+        renderMetrics();
         renderExamples();
         renderSampleScenarios();
         renderVendorOptions();
         renderPending();
+        renderRecentHistory();
         renderHistory();
         renderVendors();
       } catch (error) {
@@ -1492,11 +2006,13 @@
       const validation = validateInvoiceForm();
       if (validation.error) return;
       setBusy(true, $("checkBtn"), "Checking…");
+      setWorkflow("checking");
       renderVerdictLoading("Checking invoice…", "Comparing vendor, wallet, number, date, amount, and line items.");
       try {
         const data = await postJson("/api/check", validation.invoice);
         renderResult(data);
       } catch (error) {
+        setWorkflow("error", "Check failed: " + error.message);
         renderVerdictError("Check failed", error.message);
         showFlash(error.message, true);
       } finally {
@@ -1511,21 +2027,33 @@
       if (validation.error) return;
       const invoice = validation.invoice;
       setBusy(true, $("payBtn"), "Checking…");
+      setWorkflow("checking", "Reviewing hold signals before asking for payment confirmation.");
       renderVerdictLoading("Checking invoice…", "Reviewing hold signals before asking for payment confirmation.");
       try {
         const preview = await postJson("/api/check", invoice);
         renderResult(preview);
         const holdCount = Array.isArray(preview.reasons) ? preview.reasons.length : 0;
-        const actionText = preview.is_hold
-          ? "This invoice has " + holdCount + " hold signal(s). Submit it to Stellar Testnet and add it to the pending approval queue?"
+        const aboveCapPreview = isAboveCap(invoice);
+        const needsApproval = Boolean(preview.is_hold) || aboveCapPreview;
+        const actionText = needsApproval
+          ? preview.is_hold
+            ? "This invoice has " + holdCount + " hold signal(s). Submit it to Stellar Testnet and add it to the pending approval queue?"
+            : "This invoice is above the auto-pay cap. Submit it to Stellar Testnet and add it to the pending approval queue?"
           : "This invoice is clear. Pay " + stroopsToXlm(invoice.amount) + " XLM from the escrow contract on Stellar Testnet?";
         const confirmed = confirm(
           actionText + "\n\nVendor: " + invoice.vendor + "\nInvoice: " + invoice.number + "\nWallet: " + invoice.wallet
         );
         if (!confirmed) return;
-        updateBusyLabel($("payBtn"), preview.is_hold ? "Holding on testnet…" : "Paying on testnet…");
+        updateBusyLabel($("payBtn"), needsApproval ? "Holding on testnet…" : "Paying on testnet…");
+        setWorkflow(
+          "submitting",
+          needsApproval
+            ? "Submitting the held payment to Stellar Testnet and preparing the approval queue entry."
+            : "Submitting the payment to the escrow contract on Stellar Testnet.",
+          needsApproval ? "Holding" : "Paying"
+        );
         renderVerdictLoading(
-          preview.is_hold ? "Submitting hold to Stellar Testnet…" : "Paying on Stellar Testnet…",
+          needsApproval ? "Submitting hold to Stellar Testnet…" : "Paying on Stellar Testnet…",
           "Waiting for the escrow contract transaction to confirm."
         );
         const data = await postJson("/api/pay", invoice);
@@ -1542,6 +2070,7 @@
         showFlash(message, false, transactionInfo(data.tx_hash, network), data.status);
         await refreshState();
       } catch (error) {
+        setWorkflow("error", "Payment failed: " + error.message);
         renderVerdictError("Payment failed", error.message);
         showFlash(error.message, true);
       } finally {
@@ -1550,6 +2079,7 @@
     }
 
     initTabs();
+    setWorkflow("waiting");
 
     for (const id of FIELD_IDS) {
       $(id).addEventListener("input", () => {
@@ -1572,6 +2102,8 @@
 
     $("payBtn").addEventListener("click", runPay);
     $("loadSampleBtn").addEventListener("click", runLoadSampleData);
+    $("openHeldBtn").addEventListener("click", () => setActiveTab("held", false));
+    $("openHistoryBtn").addEventListener("click", () => setActiveTab("history", false));
 
     $("jsonFile").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];

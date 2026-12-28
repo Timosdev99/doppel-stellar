@@ -275,10 +275,23 @@ impl Server {
         let pending_list: Vec<Value> = pending
             .iter()
             .map(|(hash, entry)| {
+                let mut other_pending = pending.clone();
+                other_pending.remove(hash);
+                let decision = evaluate_invoice(&entry.invoice, &history, &other_pending, &vendors);
+                let other_invoices = pending_invoice_list(&other_pending);
+                let case_payload = build_check_payload(
+                    &entry.invoice,
+                    &decision,
+                    &history,
+                    &other_invoices,
+                    &vendors,
+                );
                 json!({
                     "hash": hash,
                     "vendor_id": entry.vendor_id,
                     "invoice": entry.invoice,
+                    "reasons": case_payload.get("reasons").cloned().unwrap_or_else(|| json!([])),
+                    "comparisons": case_payload.get("comparisons").cloned().unwrap_or_else(|| json!([])),
                 })
             })
             .collect();

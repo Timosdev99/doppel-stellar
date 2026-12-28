@@ -32,7 +32,7 @@ Doppel uses Stellar where blockchain adds the most value:
 - Workspace with three Rust crates: `crates/matcher`, `crates/cli`, and `contracts/escrow`.
 - Deterministic matcher with normalization, Jaro-Winkler vendor matching, item Jaccard similarity, date-window and duplicate-number rules, plus stable invoice hashing.
 - CLI with `check`, `pay`, `approve`, `reject`, `eval`, and `serve` commands.
-- Local web UI via `doppel serve`: guided Check → Hold or Pay → Approve/Reject flow, one-click sample data mode, visible Local/Testnet/Held/Paid/Rejected badges, “Why was this held?” reason codes with side-by-side invoice comparisons, pending approve/reject, JSON upload, and CSV paid-history import.
+- Local web UI via `doppel serve`: dashboard-style payment operations view with live metrics, a dynamic Invoice received → Risk checked → Payment decision → Settled flow, one-click **Try scenario** sample cards, held approval cases with reasons and recommended actions, visible Local/Testnet/Held/Paid/Rejected badges, “Why was this held?” reason codes with side-by-side invoice comparisons, JSON upload, and CSV paid-history import.
 - Soroban escrow contract with operator/approver roles, on-chain vendor wallet registry, per-invoice auto-pay cap, held/rejected/paid states, events, TTL extension, and duplicate-hash protection.
 - One-command testnet demo: `./scripts/demo.sh` builds, deploys a fresh escrow contract, funds it, registers vendors, and runs both the reject and approve paths with on-chain balance assertions.
 - Unit tests for the matcher, contract, and serve helpers, plus an end-to-end testnet run. See [Testnet deployment](#testnet-deployment).
@@ -126,7 +126,7 @@ Prerequisites:
 
    Open <http://127.0.0.1:8787> in your browser. Stop the server with `Ctrl+C`. To run it again later from the repository root, repeat this step; use `--port 9000` (or set `DOPPEL_SERVE_PORT=9000` in `.env`) if port `8787` is busy.
 
-5. In the web UI, click **Load sample data** to load the clean, disguised-duplicate, and above-cap scenarios without editing JSON. A successful testnet payment or approve/reject action shows a status badge and a transaction link on Stellar Expert.
+5. In the web UI, use **Try scenario** on a sample card (or **Load sample data**) to load the clean, disguised-duplicate, and above-cap scenarios without editing JSON. A successful testnet payment or approve/reject action shows a status badge and a transaction link on Stellar Expert.
 
 If the UI reports `Stellar CLI not found ('stellar')`, the server did not inherit `stellar` on `PATH`. Run `command -v stellar` in the shell that starts `doppel serve`; if it prints nothing but `$HOME/.local/bin/stellar` exists, export `$HOME/.local/bin` on `PATH` or add `STELLAR_BIN=$HOME/.local/bin/stellar` to `.env`, then restart the server. Other failures are mapped to the next fix, for example duplicate invoice hash, unregistered vendor, missing signer identity, unauthorized role, or unreachable testnet.
 
@@ -463,14 +463,14 @@ The server uses `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, `DOPPEL_PENDING`, `DOPPEL_CO
 
 From the page:
 
-- The first screen shows the three-step flow **Check → Hold or Pay → Approve/Reject**, the visible warning **Testnet only · local demo · keys never enter the browser.**, and `Local` / `Testnet` badges.
-- Click **Load sample data** to seed sample paid history and prepare the three scenarios: a clean invoice, a disguised duplicate, and an above-cap invoice. No manual JSON editing is required. Held sample cards expose **Approve on testnet** and **Reject on testnet** directly; the clean sample card loads for checking and payment.
-- Fill in the invoice form or upload one invoice JSON object, check the verdict, then submit to escrow. Clear invoices pay automatically; matcher holds and above-cap invoices become pending. Successful actions show `Paid`, `Held`, or `Rejected` badges with transaction links.
+- The Overview dashboard shows summary metrics (**Held for review**, **Paid today**, **Blocked duplicates**, **Network**), the four-step payment safety flow **Invoice received → Risk checked → Payment decision → Settled**, sample scenario cards, held payments requiring action, and recent paid history. Tabs switch between **Overview**, **Check & pay**, **Held**, **History**, and **Vendors**; the visible warning **Testnet only · local demo · keys never enter the browser.** and `Local` / `Testnet` badges remain in the header.
+- Use **Try scenario** on the clean, disguised-duplicate, or above-cap card to prepare sample data if needed, fill the invoice, and run the check. **Load sample data** seeds the same paid history and pending holds without editing JSON.
+- Fill in the invoice form on **Check & pay** or upload one invoice JSON object, check the verdict, then submit to escrow. Clear invoices pay automatically; matcher holds and above-cap invoices become pending. Successful actions show `Paid`, `Held`, or `Rejected` badges with transaction links, and the safety flow updates to the current decision or settlement step.
 - A held invoice shows a **Why was this held?** panel with each raw reason code and plain-language explanation, plus a side-by-side comparison against the matching paid or pending invoice with differing fields highlighted.
-- Pending holds appear with **Approve on testnet** and **Reject on testnet** buttons. Approval moves the invoice to paid history; rejection removes it from pending.
+- Held approval cases on **Overview** and **Held** show the vendor, amount, **Held because:** bullets, related invoice, recommended action, and **Reject payment** / **Approve payment** buttons. These are Stellar Testnet actions with confirmation; approval moves the invoice to paid history and rejection removes it from pending.
 - Import paid history from CSV. Required columns: `vendor, number, amount, issued_day, wallet`; optional `items` may be semicolon/pipe-separated or a JSON array. Quoted fields are supported, and duplicate invoice hashes are skipped.
 
-The server binds only to `127.0.0.1`, validates `Host` on every request, and requires a matching local `Origin` plus `Content-Type: application/json` for POST requests. Responses include a restrictive Content-Security-Policy and `nosniff` headers. This is a local demo tool with **no user authentication**: one local user deliberately holds both operator and approver roles as a shortcut, and approve/reject are visibly labeled as testnet actions. Signing happens in the server-side Stellar CLI, so secret keys never enter the browser. Do not expose `doppel serve` to untrusted networks.
+The server binds only to `127.0.0.1`, validates `Host` on every request, and requires a matching local `Origin` plus `Content-Type: application/json` for POST requests. Responses include a restrictive Content-Security-Policy and `nosniff` headers. This is a local demo tool with **no user authentication**: one local user deliberately holds both operator and approver roles as a shortcut, and approve/reject are labeled as Stellar Testnet actions in the confirmation and section copy. Signing happens in the server-side Stellar CLI, so secret keys never enter the browser. Do not expose `doppel serve` to untrusted networks.
 
 ## Repository layout
 
