@@ -60,6 +60,56 @@ To deploy without running the demo:
 
 The scripts create and Friendbot-fund identities `doppel-operator`, `doppel-approver`, `doppel-acme`, and `doppel-northwind` if they do not already exist. Private keys stay in the local Stellar CLI config directory and are never written to the repository.
 
+## Run the local web app from a fresh clone
+
+This is the complete setup from a fresh clone to the browser UI at `http://127.0.0.1:8787`.
+
+Prerequisites:
+
+- A recent stable Rust toolchain and `cargo`
+- The `wasm32v1-none` target: `rustup target add wasm32v1-none`
+- Stellar CLI 30.x (tested with 30.1.0)
+- Internet access to Stellar Testnet and Friendbot
+
+1. Clone the repository and enter it:
+
+   ```bash
+   git clone https://github.com/Timosdev99/doppel-stellar.git
+   cd doppel-stellar
+   ```
+
+2. Make sure the server can run the Stellar CLI. The deployment scripts automatically check `$HOME/.local/bin`, but `doppel serve` uses the `PATH` of the shell that launches it (or `STELLAR_BIN`):
+
+   ```bash
+   export PATH="$HOME/.local/bin:$PATH"
+   command -v stellar
+   ```
+
+   `command -v stellar` must print a path. If your CLI is installed somewhere else, export the containing directory on `PATH`, or add `STELLAR_BIN=/absolute/path/to/stellar` to `.env` after deployment.
+
+3. Deploy the escrow contract and prepare local demo state:
+
+   ```bash
+   ./scripts/demo.sh
+   ```
+
+   This creates/funds the testnet identities, builds and deploys a fresh contract, writes `.env`, `data/vendors.json`, `data/history.json`, and `data/pending.json`, and runs the CLI demo (leaving demo paid history for the web UI examples). If you only want to deploy without seeding demo history, run `./scripts/deploy.sh` instead.
+
+4. Load `.env` and start the local web server:
+
+   ```bash
+   set -a
+   source .env
+   set +a
+   cargo run --quiet -p doppel-cli -- serve
+   ```
+
+   Open <http://127.0.0.1:8787> in your browser. Stop the server with `Ctrl+C`. To run it again later from the repository root, repeat this step; use `--port 9000` (or set `DOPPEL_SERVE_PORT=9000` in `.env`) if port `8787` is busy.
+
+5. In the web UI, use the `Check invoice` tab to test the example invoices or enter your own. Successful testnet payments and held invoice approvals/rejections show transaction links on Stellar Expert.
+
+If **Check and pay** returns `failed to run stellar; is the Stellar CLI installed?: No such file or directory (os error 2)`, the server did not inherit `stellar` on `PATH`. Run `command -v stellar` in the shell that starts `doppel serve`; if it prints nothing but `$HOME/.local/bin/stellar` exists, export `$HOME/.local/bin` on `PATH` or add `STELLAR_BIN=$HOME/.local/bin/stellar` to `.env`, then restart the server.
+
 ## How Doppel works
 
 ```text
@@ -246,7 +296,7 @@ cargo run --quiet -p doppel-cli -- approve <held-invoice-hash>
 
 ### Local web UI (`doppel serve`)
 
-After deployment, load `.env` and start the local server:
+See [Run the local web app from a fresh clone](#run-the-local-web-app-from-a-fresh-clone) for the complete first-time setup, including Stellar CLI `PATH`/`STELLAR_BIN` configuration. If you already deployed, load `.env` and start the local server:
 
 ```bash
 set -a
@@ -256,7 +306,7 @@ cargo run --quiet -p doppel-cli -- serve
 # open http://127.0.0.1:8787
 ```
 
-The server uses `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, `DOPPEL_PENDING`, `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, `DOPPEL_OPERATOR`, and `DOPPEL_APPROVER`. `--port` (or `DOPPEL_SERVE_PORT`, default `8787`) changes the port and `--contract-id` overrides the contract ID. If no contract ID is configured, check and CSV import still work, while pay/approve/reject return a clear error until you deploy, source `.env`, and restart the server.
+The server uses `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, `DOPPEL_PENDING`, `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, `DOPPEL_OPERATOR`, `DOPPEL_APPROVER`, and `STELLAR_BIN`. `--port` (or `DOPPEL_SERVE_PORT`, default `8787`) changes the port and `--contract-id` overrides the contract ID. If no contract ID is configured, check and CSV import still work, while pay/approve/reject return a clear error until you deploy, source `.env`, and restart the server. If `stellar` is installed outside the server's `PATH`, set `STELLAR_BIN` in `.env` to its absolute path before starting the server.
 
 From the page:
 
