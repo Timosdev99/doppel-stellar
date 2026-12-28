@@ -8,7 +8,7 @@ Built from scratch for **Stellar Hacks: Full Orbit**.
 
 - Repository: <https://github.com/Timosdev99/doppel-stellar>
 - Evaluation data is **synthetic**, created for this project. No customer or real invoice data is included.
-- License: MIT
+- License: [MIT](LICENSE)
 
 ## What works today
 
@@ -110,7 +110,140 @@ Prerequisites:
 
 If **Check and pay** returns `failed to run stellar; is the Stellar CLI installed?: No such file or directory (os error 2)`, the server did not inherit `stellar` on `PATH`. Run `command -v stellar` in the shell that starts `doppel serve`; if it prints nothing but `$HOME/.local/bin/stellar` exists, export `$HOME/.local/bin` on `PATH` or add `STELLAR_BIN=$HOME/.local/bin/stellar` to `.env`, then restart the server.
 
+## Test with your own data
+
+`eval` and `scripts/demo.sh` use synthetic/sample data. The normal `check`, `serve`, and `pay` paths read the local files you provide, so you can test with your own invoices and vendor registry. Use test or anonymized data: Stellar Testnet is public and local `data/*.json` files are stored in plain text.
+
+### Check without testnet
+
+Create:
+
+- `my_vendors.json`: vendor ID to wallet mapping, for example `{"your vendor": "G..."}`.
+- `my_history.json`: JSON array of prior paid invoices, using the same schema as the invoice format above.
+- `my_invoice.json`: the invoice you want to check.
+
+Example invoice:
+
+```json
+{
+  "vendor": "Your Vendor LLC",
+  "number": "INV-1001",
+  "amount": "12500000",
+  "issued_day": 20795,
+  "items": ["Consulting", "Support"],
+  "wallet": "G..."
+}
+```
+
+Replace `G...` with your wallet public key. `amount` is in stroops (`1 XLM = 10000000`) and `issued_day` is days since 1970-01-01; the web UI converts XLM and calendar dates automatically. Run the matcher with:
+
+```bash
+DOPPEL_HISTORY=my_history.json \
+DOPPEL_VENDORS=my_vendors.json \
+DOPPEL_PENDING=my_pending.json \
+cargo run --quiet -p doppel-cli -- check my_invoice.json
+```
+
+In the web UI, replace `data/history.json` and `data/vendors.json`, or import your own paid invoices from the `History` tab CSV importer. A fresh `./scripts/deploy.sh` creates empty `data/history.json` and `data/pending.json`.
+
+### Pay on testnet with your own vendor
+
+A demo deployment registers only `acme analytics` and `northwind supply`. To test your own vendor, deploy a fresh contract first:
+
+```bash
+./scripts/deploy.sh
+
+set -a
+source .env
+set +a
+```
+
+Generate a funded testnet wallet identity and register it as a vendor on the contract:
+
+```bash
+stellar keys generate my-vendor --network testnet --fund
+MY_WALLET="$(stellar keys address my-vendor)"
+
+stellar contract invoke \
+  --id "$DOPPEL_CONTRACT_ID" \
+  --source-account "$DOPPEL_APPROVER" \
+  --network "$STELLAR_NETWORK" \
+  -- \
+  set_vendor_wallet \
+  --vendor_id "your vendor" \
+  --wallet "$MY_WALLET"
+```
+
+Then add the same mapping to `data/vendors.json`:
+
+```json
+{"your vendor": "G..."}
+```
+
+Replace `G...` with `$MY_WALLET`. Keep the local and on-chain mappings in sync: the local registry decides the verdict and vendor ID, while the contract uses the on-chain registry to pay. Start the app with `doppel serve`; the deployment seeds the contract with 10 XLM and a default per-invoice auto-pay cap of 1 XLM (`DOPPEL_MAX_AUTO_AMOUNT=10000000`). Clean invoices under the cap pay automatically; duplicate/wallet-mismatch invoices and amounts above the cap go to `Held` for Approve/Reject.
+
 ## How Doppel works
+
+### System architecture
+
+```mermaid
+flowchart LR
+    subgraph Local["Local machine"]
+        direction TB
+
+        CLI["CLI (crates/cli)<br/>check / pay / approve / reject / eval"]
+        UI["Local web UI<br/>doppel serve (127.0.0.1:8787)"]
+        Scripts["Deploy and demo scripts<br/>scripts/deploy.sh / scripts/demo.sh"]
+
+        Matcher["Matcher (crates/matcher)<br/>vendor resolution, duplicate and similarity rules, invoice hash"]
+
+        subgraph Files["Local state files (gitignored)"]
+            direction TB
+            Vendors["data/vendors.json<br/>vendor ID -> wallet"]
+            History["data/history.json<br/>paid invoices"]
+            Pending["data/pending.json<br/>held invoices"]
+        end
+
+        Env[".env<br/>network, contract ID, identities, cap"]
+
+        CLI --> Matcher
+        UI --> Matcher
+        Matcher -->|reads| Vendors
+        Matcher -->|reads| History
+        Matcher -->|reads| Pending
+        CLI -->|reads/writes| History
+        CLI -->|reads/writes| Pending
+        UI -->|reads/writes| History
+        UI -->|reads/writes| Pending
+        Scripts -->|seeds| Vendors
+        Scripts -->|seeds| History
+        Scripts -->|seeds| Pending
+        Scripts -->|writes| Env
+    end
+
+    StellarCLI["Stellar CLI<br/>stellar (operator and approver identities)"]
+
+    subgraph Net["Stellar Testnet"]
+        direction TB
+        Escrow["Soroban escrow contract<br/>contracts/escrow"]
+        Onchain["On-chain storage<br/>vendor registry, invoice status, config"]
+        SAC["Native XLM Stellar Asset Contract<br/>escrow balance"]
+        Wallet["Vendor wallets"]
+    end
+
+    CLI --> StellarCLI
+    UI --> StellarCLI
+    Scripts -->|build, deploy, fund, register| StellarCLI
+    StellarCLI -->|submit / status| Escrow
+    StellarCLI -->|approve / reject / set_vendor_wallet| Escrow
+    Escrow -->|reads/writes| Onchain
+    Escrow -->|transfer from escrow| SAC
+    SAC -->|payout| Wallet
+```
+
+The matcher and local JSON state run off-chain. Value-moving actions go through the Stellar CLI to the Soroban escrow contract, which enforces operator/approver authorization, the on-chain vendor wallet registry, duplicate-hash protection, and the per-invoice auto-pay cap.
+
+### Invoice lifecycle
 
 ```text
 invoice JSON
