@@ -32,7 +32,7 @@ Doppel uses Stellar where blockchain adds the most value:
 - Workspace with three Rust crates: `crates/matcher`, `crates/cli`, and `contracts/escrow`.
 - Deterministic matcher with normalization, Jaro-Winkler vendor matching, item Jaccard similarity, date-window and duplicate-number rules, plus stable invoice hashing.
 - CLI with `check`, `pay`, `approve`, `reject`, `eval`, and `serve` commands.
-- Local web UI via `doppel serve`: invoice form and JSON upload, plain-language verdicts, side-by-side comparisons for holds, pending approve/reject, and CSV paid-history import.
+- Local web UI via `doppel serve`: guided Check → Hold or Pay → Approve/Reject flow, one-click sample data mode, visible Local/Testnet/Held/Paid/Rejected badges, “Why was this held?” reason codes with side-by-side invoice comparisons, pending approve/reject, JSON upload, and CSV paid-history import.
 - Soroban escrow contract with operator/approver roles, on-chain vendor wallet registry, per-invoice auto-pay cap, held/rejected/paid states, events, TTL extension, and duplicate-hash protection.
 - One-command testnet demo: `./scripts/demo.sh` builds, deploys a fresh escrow contract, funds it, registers vendors, and runs both the reject and approve paths with on-chain balance assertions.
 - Unit tests for the matcher, contract, and serve helpers, plus an end-to-end testnet run. See [Testnet deployment](#testnet-deployment).
@@ -46,13 +46,16 @@ Prerequisites:
 - Stellar CLI 30.x on `PATH` (tested with 30.1.0). The scripts also look in `$HOME/.local/bin`.
 - Internet access to Stellar Testnet and Friendbot
 
+Check every prerequisite first (it prints the exact fix for anything missing):
+
 ```bash
 git clone https://github.com/Timosdev99/doppel-stellar.git
 cd doppel-stellar
+./scripts/check-prerequisites.sh
 ./scripts/demo.sh
 ```
 
-`scripts/demo.sh` redeploys a fresh testnet contract on every run, so repeated runs are isolated. It prints the deployment summary and then demonstrates:
+`scripts/demo.sh` redeploys a fresh testnet contract on every run, so repeated runs are isolated. It prints the deployment summary, then demonstrates the flows below, then prints a **Final summary** with the contract ID, explorer link, what happened at each step, balance changes, and every transaction link. Failed commands print a suggested fix instead of only raw Stellar CLI output.
 
 1. A clean Acme Analytics invoice is auto-paid, and Acme's token balance increases.
 2. A disguised copy (`Acme Analytcs LLC`, number `inv_42`) is held by the matcher; no funds move.
@@ -110,7 +113,7 @@ Prerequisites:
    ./scripts/demo.sh
    ```
 
-   This creates/funds the testnet identities, builds and deploys a fresh contract, writes `.env`, `data/vendors.json`, `data/history.json`, and `data/pending.json`, and runs the CLI demo (leaving demo paid history for the web UI examples). If you only want to deploy without seeding demo history, run `./scripts/deploy.sh` instead.
+   This creates/funds the testnet identities, builds and deploys a fresh contract, writes `.env`, `data/vendors.json`, `data/history.json`, and `data/pending.json`, and runs the CLI demo (leaving demo paid history for the web UI examples). You can run `./scripts/check-prerequisites.sh` first to verify Rust, the wasm target, Stellar CLI, and testnet access. If you only want to deploy without seeding demo history, run `./scripts/deploy.sh` instead.
 
 4. Load `.env` and start the local web server:
 
@@ -123,9 +126,9 @@ Prerequisites:
 
    Open <http://127.0.0.1:8787> in your browser. Stop the server with `Ctrl+C`. To run it again later from the repository root, repeat this step; use `--port 9000` (or set `DOPPEL_SERVE_PORT=9000` in `.env`) if port `8787` is busy.
 
-5. In the web UI, use the `Check invoice` tab to test the example invoices or enter your own. Successful testnet payments and held invoice approvals/rejections show transaction links on Stellar Expert.
+5. In the web UI, click **Load sample data** to load the clean, disguised-duplicate, and above-cap scenarios without editing JSON. A successful testnet payment or approve/reject action shows a status badge and a transaction link on Stellar Expert.
 
-If **Check and pay** returns `failed to run stellar; is the Stellar CLI installed?: No such file or directory (os error 2)`, the server did not inherit `stellar` on `PATH`. Run `command -v stellar` in the shell that starts `doppel serve`; if it prints nothing but `$HOME/.local/bin/stellar` exists, export `$HOME/.local/bin` on `PATH` or add `STELLAR_BIN=$HOME/.local/bin/stellar` to `.env`, then restart the server.
+If the UI reports `Stellar CLI not found ('stellar')`, the server did not inherit `stellar` on `PATH`. Run `command -v stellar` in the shell that starts `doppel serve`; if it prints nothing but `$HOME/.local/bin/stellar` exists, export `$HOME/.local/bin` on `PATH` or add `STELLAR_BIN=$HOME/.local/bin/stellar` to `.env`, then restart the server. Other failures are mapped to the next fix, for example duplicate invoice hash, unregistered vendor, missing signer identity, unauthorized role, or unreachable testnet.
 
 ## Test with your own data
 
@@ -460,8 +463,10 @@ The server uses `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, `DOPPEL_PENDING`, `DOPPEL_CO
 
 From the page:
 
-- Fill in the invoice form or upload one invoice JSON object, check the verdict, then submit to escrow. Clear invoices pay automatically; matcher holds and above-cap invoices become pending.
-- Holds show plain-language reasons and side-by-side comparisons against the matching paid or pending invoice, with differing fields highlighted.
+- The first screen shows the three-step flow **Check → Hold or Pay → Approve/Reject**, the visible warning **Testnet only · local demo · keys never enter the browser.**, and `Local` / `Testnet` badges.
+- Click **Load sample data** to seed sample paid history and prepare the three scenarios: a clean invoice, a disguised duplicate, and an above-cap invoice. No manual JSON editing is required. Held sample cards expose **Approve on testnet** and **Reject on testnet** directly; the clean sample card loads for checking and payment.
+- Fill in the invoice form or upload one invoice JSON object, check the verdict, then submit to escrow. Clear invoices pay automatically; matcher holds and above-cap invoices become pending. Successful actions show `Paid`, `Held`, or `Rejected` badges with transaction links.
+- A held invoice shows a **Why was this held?** panel with each raw reason code and plain-language explanation, plus a side-by-side comparison against the matching paid or pending invoice with differing fields highlighted.
 - Pending holds appear with **Approve on testnet** and **Reject on testnet** buttons. Approval moves the invoice to paid history; rejection removes it from pending.
 - Import paid history from CSV. Required columns: `vendor, number, amount, issued_day, wallet`; optional `items` may be semicolon/pipe-separated or a JSON array. Quoted fields are supported, and duplicate invoice hashes are skipped.
 
@@ -480,8 +485,9 @@ contracts/
 testdata/
   cases.json                synthetic evaluation set, history, vendor registry
 scripts/
+  check-prerequisites.sh    verify Rust, wasm target, Stellar CLI, testnet access
   deploy.sh                 build, deploy, seed, register vendors, write .env
-  demo.sh                   one-command end-to-end testnet demo
+  demo.sh                   one-command end-to-end testnet demo with final summary
 .env.example                documented environment variables
 ```
 
@@ -508,4 +514,8 @@ Last verified on **2026-12-26** on Stellar Testnet using Stellar CLI 30.1.0, aft
 | Demo: above-cap invoice held | [`0f054052190af51cbf58f9b702ccf3607520841a5cb0fe4662888f904a571623`](https://stellar.expert/explorer/testnet/tx/0f054052190af51cbf58f9b702ccf3607520841a5cb0fe4662888f904a571623) |
 | Demo: above-cap invoice approved and paid | [`409fbce36113f84979603fec829b1efa6e9f0c9abf5c13ddc43deded6a367980`](https://stellar.expert/explorer/testnet/tx/409fbce36113f84979603fec829b1efa6e9f0c9abf5c13ddc43deded6a367980) |
 
-These transaction links are also recorded locally in `data/deploy.log` (deployment setup) and printed by `scripts/demo.sh` (demo actions). Re-running the scripts deploys a fresh contract and produces new IDs and links.
+### Verification path
+
+The contract and transaction links in the table above are the pinned testnet verification path for this submission. Use them in order: open the contract link, then confirm each setup transaction (deploy, seed, vendor registration) and each demo outcome (clean payment, held duplicate, rejected duplicate, genuine payment, above-cap hold, approved payment) on Stellar Expert. Each action corresponds to the local state and balance changes described in the `scripts/demo.sh` final summary.
+
+These links are also recorded locally in `data/deploy.log` (deployment setup) and printed by `scripts/demo.sh` (demo actions). Re-running the scripts deploys a fresh contract and produces new IDs and links; do not replace the pinned table above unless intentionally publishing a new verification run.

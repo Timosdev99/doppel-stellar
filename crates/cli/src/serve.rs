@@ -1,7 +1,7 @@
 use super::{
     canonical_vendor_id, evaluate_invoice, fetch_status, invoke_approve, invoke_reject,
     invoke_submit, load_history, load_pending, load_vendors, save_history, save_pending,
-    status_name, InvoiceStatus, PendingEntry, PendingMap,
+    status_name, write_json, InvoiceStatus, PendingEntry, PendingMap,
 };
 use anyhow::{anyhow, bail, Context, Result};
 use doppel_matcher::{
@@ -9,7 +9,7 @@ use doppel_matcher::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -17,6 +17,23 @@ use std::time::Duration;
 
 const MAX_BODY_BYTES: usize = 5 * 1024 * 1024;
 const PAGE_HTML: &str = include_str!("serve.html");
+
+const DEFAULT_SAMPLE_ACME_WALLET: &str = "GBPTEU7HPDO4ZHOKDRXMNNFHZ55PPTVCQZYASCWP7CXFSWPJRH7VIWVK";
+const DEFAULT_SAMPLE_NORTHWIND_WALLET: &str =
+    "GALWVMJJPXW3MBEKPVBIUSX7DUS3O6B4TVV4ICKD72QLREJRZWRI3CGF";
+const DEFAULT_MAX_AUTO_AMOUNT: i128 = 10_000_000;
+
+struct SampleDataset {
+    history: Invoice,
+    clean: Invoice,
+    disguised: Invoice,
+    above_cap: Invoice,
+}
+
+struct SampleHoldResult {
+    tx_hash: Option<String>,
+    warning: Option<String>,
+}
 
 pub struct ServeConfig {
     pub history_path: PathBuf,
@@ -199,6 +216,7 @@ impl Server {
             ("GET", "/") => Ok(Response::html(PAGE_HTML)),
             ("GET", "/api/state") => self.api_state(),
             ("POST", "/api/check") => self.api_check(&request.body),
+            ("POST", "/api/sample-data") => self.api_sample_data(),
             ("POST", "/api/pay") => self.api_pay(&request.body),
             ("POST", "/api/approve") => self.api_approve(&request.body),
             ("POST", "/api/reject") => self.api_reject(&request.body),
@@ -228,10 +246,31 @@ impl Server {
         })
     }
 
+    fn load_ui_vendors(&self) -> Result<VendorRegistry> {
+        if self.config.vendors_path.exists() {
+            load_vendors(&self.config.vendors_path)
+        } else {
+            Ok(default_sample_vendors())
+        }
+    }
+
+    fn sample_vendors(&self) -> Result<VendorRegistry> {
+        let mut vendors = self.load_ui_vendors()?;
+        for (vendor_id, wallet) in default_sample_vendors().vendors {
+            vendors.vendors.entry(vendor_id).or_insert(wallet);
+        }
+        Ok(vendors)
+    }
+
     fn api_state(&self) -> ApiResult<Response> {
         let history = load_history(&self.config.history_path)?;
-        let vendors = load_vendors(&self.config.vendors_path)?;
+        let vendors = self.load_ui_vendors()?;
         let pending = load_pending(&self.config.pending_path)?;
+        let sample_vendors = self.sample_vendors()?;
+        let max_auto_amount = configured_max_auto_amount();
+        let sample_dataset = build_sample_dataset(&sample_vendors, max_auto_amount);
+        let sample_history_hash = invoice_hash_hex(&sample_dataset.history);
+        let samples = build_sample_payload(&sample_dataset, &sample_vendors, &history, &pending);
 
         let pending_list: Vec<Value> = pending
             .iter()
@@ -267,6 +306,9 @@ impl Server {
                 "pending": pending_list,
                 "history_count": history.len(),
                 "pending_count": pending.len(),
+                "samples": samples,
+                "sample_history_seeded": history.iter().any(|invoice| invoice_hash_hex(invoice) == sample_history_hash),
+                "max_auto_amount": max_auto_amount.to_string(),
             }),
         ))
     }
@@ -274,7 +316,7 @@ impl Server {
     fn api_check(&self, body: &[u8]) -> ApiResult<Response> {
         let invoice = parse_invoice_body(body)?;
         let history = load_history(&self.config.history_path)?;
-        let vendors = load_vendors(&self.config.vendors_path)?;
+        let vendors = self.load_ui_vendors()?;
         let pending = load_pending(&self.config.pending_path)?;
         let pending_invoices = pending_invoice_list(&pending);
         let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
@@ -286,7 +328,7 @@ impl Server {
     fn api_pay(&self, body: &[u8]) -> ApiResult<Response> {
         let invoice = parse_invoice_body(body)?;
         let mut history = load_history(&self.config.history_path)?;
-        let vendors = load_vendors(&self.config.vendors_path)?;
+        let vendors = self.load_ui_vendors()?;
         let mut pending = load_pending(&self.config.pending_path)?;
         let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
         let pending_invoices = pending_invoice_list(&pending);
@@ -350,6 +392,201 @@ impl Server {
             object.insert("recorded".to_string(), json!(recorded));
         }
         Ok(Response::json(200, payload))
+    }
+
+    fn api_sample_data(&self) -> ApiResult<Response> {
+        let max_auto_amount = configured_max_auto_amount();
+        let vendors = self.sample_vendors()?;
+        let dataset = build_sample_dataset(&vendors, max_auto_amount);
+        let mut history = load_history(&self.config.history_path)?;
+        let mut pending = load_pending(&self.config.pending_path)?;
+
+        let history_hash = invoice_hash_hex(&dataset.history);
+        let history_added = if history
+            .iter()
+            .any(|invoice| invoice_hash_hex(invoice) == history_hash)
+        {
+            false
+        } else {
+            history.push(dataset.history.clone());
+            true
+        };
+
+        write_json(&self.config.vendors_path, &vendors)?;
+        if history_added {
+            save_history(&self.config.history_path, &history)?;
+        }
+
+        let mut warnings = Vec::new();
+        let mut holds = Vec::new();
+        if let Some(contract_id) = self.config.contract_id.as_deref() {
+            for (key, invoice, hold_flag) in [
+                ("disguised", &dataset.disguised, true),
+                ("above_cap", &dataset.above_cap, false),
+            ] {
+                match self.prepare_sample_hold(
+                    contract_id,
+                    &vendors,
+                    &mut history,
+                    &mut pending,
+                    invoice,
+                    hold_flag,
+                ) {
+                    Ok(result) => {
+                        if let Some(tx_hash) = result.tx_hash {
+                            holds.push(json!({"key": key, "tx_hash": tx_hash}));
+                        }
+                        if let Some(warning) = result.warning {
+                            warnings.push(warning);
+                        }
+                    }
+                    Err(error) => warnings.push(format!(
+                        "Could not prepare the {key} sample hold: {error:#}"
+                    )),
+                }
+            }
+        } else {
+            warnings.push(
+                "No contract configured. Sample data works for local checks, but Approve/Reject need DOPPEL_CONTRACT_ID: run ./scripts/deploy.sh, source .env, and restart doppel serve.".to_string(),
+            );
+        }
+
+        save_history(&self.config.history_path, &history)?;
+        save_pending(&self.config.pending_path, &pending)?;
+
+        let samples = build_sample_payload(&dataset, &vendors, &history, &pending);
+        Ok(Response::json(
+            200,
+            json!({
+                "ok": true,
+                "history_added": history_added,
+                "pending_total": pending.len(),
+                "warnings": warnings,
+                "holds": holds,
+                "samples": samples,
+            }),
+        ))
+    }
+
+    fn prepare_sample_hold(
+        &self,
+        contract_id: &str,
+        vendors: &VendorRegistry,
+        history: &mut Vec<Invoice>,
+        pending: &mut PendingMap,
+        invoice: &Invoice,
+        hold_flag: bool,
+    ) -> Result<SampleHoldResult> {
+        let hash = invoice_hash_hex(invoice);
+        if pending.contains_key(&hash) {
+            return Ok(SampleHoldResult {
+                tx_hash: None,
+                warning: None,
+            });
+        }
+        let vendor_id = vendors
+            .resolve(invoice)
+            .map(|found| found.vendor_id)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "the sample vendor could not be resolved in the local registry; run ./scripts/deploy.sh or load sample data again"
+                )
+            })?;
+
+        let current_status = fetch_status(
+            contract_id,
+            &self.config.network,
+            &self.config.operator,
+            &hash,
+        )?;
+        let mut tx_hash = None;
+
+        let final_status = match current_status {
+            InvoiceStatus::Held => InvoiceStatus::Held,
+            InvoiceStatus::Paid => {
+                if !history
+                    .iter()
+                    .any(|existing| invoice_hash_hex(existing) == hash)
+                {
+                    history.push(invoice.clone());
+                }
+                return Ok(SampleHoldResult {
+                    tx_hash: None,
+                    warning: Some(format!(
+                        "Sample invoice {} is already Paid on this contract; no new hold was created.",
+                        invoice.number
+                    )),
+                });
+            }
+            InvoiceStatus::Rejected => {
+                return Ok(SampleHoldResult {
+                    tx_hash: None,
+                    warning: Some(format!(
+                        "Sample invoice {} is already Rejected on this contract. Run ./scripts/demo.sh to deploy a fresh contract for new approve/reject actions.",
+                        invoice.number
+                    )),
+                });
+            }
+            InvoiceStatus::Missing => {
+                let output = invoke_submit(
+                    contract_id,
+                    &self.config.network,
+                    &self.config.operator,
+                    &hash,
+                    &vendor_id,
+                    &invoice.amount.to_string(),
+                    hold_flag,
+                )?;
+                tx_hash = output.tx_hash;
+                fetch_status(
+                    contract_id,
+                    &self.config.network,
+                    &self.config.operator,
+                    &hash,
+                )?
+            }
+        };
+
+        match final_status {
+            InvoiceStatus::Held => {
+                pending.insert(
+                    hash,
+                    PendingEntry {
+                        invoice: invoice.clone(),
+                        vendor_id,
+                    },
+                );
+                Ok(SampleHoldResult {
+                    tx_hash,
+                    warning: None,
+                })
+            }
+            InvoiceStatus::Paid => {
+                if !history
+                    .iter()
+                    .any(|existing| invoice_hash_hex(existing) == hash)
+                {
+                    history.push(invoice.clone());
+                }
+                Ok(SampleHoldResult {
+                    tx_hash,
+                    warning: Some(format!(
+                        "Sample invoice {} was Paid instead of held because the contract auto-pay cap is above the sample amount. Use DOPPEL_MAX_AUTO_AMOUNT=10000000 and rerun ./scripts/deploy.sh to see an above-cap hold.",
+                        invoice.number
+                    )),
+                })
+            }
+            InvoiceStatus::Rejected => Ok(SampleHoldResult {
+                tx_hash,
+                warning: Some(format!(
+                    "Sample invoice {} ended in Rejected status on the contract.",
+                    invoice.number
+                )),
+            }),
+            InvoiceStatus::Missing => Err(anyhow::anyhow!(
+                "the sample invoice remained Missing after submission; check data/deploy.log or run ./scripts/check-prerequisites.sh and retry"
+            )),
+        }
     }
 
     fn api_approve(&self, body: &[u8]) -> ApiResult<Response> {
@@ -464,6 +701,166 @@ impl Server {
             }),
         ))
     }
+}
+
+fn configured_max_auto_amount() -> i128 {
+    std::env::var("DOPPEL_MAX_AUTO_AMOUNT")
+        .ok()
+        .and_then(|value| value.trim().parse::<i128>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(DEFAULT_MAX_AUTO_AMOUNT)
+}
+
+fn default_sample_vendors() -> VendorRegistry {
+    let mut vendors = BTreeMap::new();
+    vendors.insert(
+        "acme analytics".to_string(),
+        env_wallet("DOPPEL_ACME_WALLET", DEFAULT_SAMPLE_ACME_WALLET),
+    );
+    vendors.insert(
+        "northwind supply".to_string(),
+        env_wallet("DOPPEL_NORTHWIND_WALLET", DEFAULT_SAMPLE_NORTHWIND_WALLET),
+    );
+    VendorRegistry::new(vendors)
+}
+
+fn env_wallet(name: &str, fallback: &str) -> String {
+    std::env::var(name)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| fallback.to_string())
+}
+
+fn sample_wallet(
+    vendors: &VendorRegistry,
+    vendor_id: &str,
+    env_name: &str,
+    fallback: &str,
+) -> String {
+    vendors
+        .get(vendor_id)
+        .map(str::to_string)
+        .unwrap_or_else(|| env_wallet(env_name, fallback))
+}
+
+fn build_sample_dataset(vendors: &VendorRegistry, max_auto_amount: i128) -> SampleDataset {
+    let acme_wallet = sample_wallet(
+        vendors,
+        "acme analytics",
+        "DOPPEL_ACME_WALLET",
+        DEFAULT_SAMPLE_ACME_WALLET,
+    );
+    let northwind_wallet = sample_wallet(
+        vendors,
+        "northwind supply",
+        "DOPPEL_NORTHWIND_WALLET",
+        DEFAULT_SAMPLE_NORTHWIND_WALLET,
+    );
+    let dashboard_items = vec![
+        "Monthly dashboard subscription".to_string(),
+        "Data export add-on".to_string(),
+    ];
+    let above_cap_amount = max_auto_amount.saturating_add(5_000_000);
+
+    SampleDataset {
+        history: Invoice {
+            vendor: "Acme Analytics Ltd.".to_string(),
+            number: "SAMPLE-0001".to_string(),
+            amount: 1_180_000,
+            issued_day: 20750,
+            items: dashboard_items.clone(),
+            wallet: acme_wallet.clone(),
+        },
+        clean: Invoice {
+            vendor: "Acme Analytics Ltd.".to_string(),
+            number: "SAMPLE-0002".to_string(),
+            amount: 1_340_000,
+            issued_day: 20725,
+            items: vec![
+                "Monthly dashboard subscription".to_string(),
+                "Priority support add-on".to_string(),
+            ],
+            wallet: acme_wallet.clone(),
+        },
+        disguised: Invoice {
+            vendor: "Acme Analytcs LLC".to_string(),
+            number: "sample_0001".to_string(),
+            amount: 1_180_000,
+            issued_day: 20765,
+            items: dashboard_items,
+            wallet: acme_wallet,
+        },
+        above_cap: Invoice {
+            vendor: "Northwind Supply".to_string(),
+            number: "SAMPLE-0101".to_string(),
+            amount: above_cap_amount,
+            issued_day: 20900,
+            items: vec![
+                "Warehouse shelving".to_string(),
+                "Safety gloves".to_string(),
+            ],
+            wallet: northwind_wallet,
+        },
+    }
+}
+
+fn build_sample_payload(
+    dataset: &SampleDataset,
+    vendors: &VendorRegistry,
+    history: &[Invoice],
+    pending: &PendingMap,
+) -> Vec<Value> {
+    let specs = [
+        (
+            "clean",
+            "Clean invoice",
+            "Clear",
+            &dataset.clean,
+            "Passes vendor, wallet, and history checks; under the cap it pays automatically.",
+        ),
+        (
+            "disguised",
+            "Disguised duplicate",
+            "Hold",
+            &dataset.disguised,
+            "Matches the seeded sample paid invoice by normalized invoice number and is held for approval.",
+        ),
+        (
+            "above_cap",
+            "Above-cap invoice",
+            "Hold",
+            &dataset.above_cap,
+            "The matcher clears it, but the amount is above the auto-pay cap, so escrow holds it for approval.",
+        ),
+    ];
+
+    specs
+        .into_iter()
+        .map(|(key, title, expected, invoice, description)| {
+            let hash = invoice_hash_hex(invoice);
+            let status = if pending.contains_key(&hash) {
+                "Held"
+            } else if history
+                .iter()
+                .any(|existing| invoice_hash_hex(existing) == hash)
+            {
+                "Paid"
+            } else {
+                "Ready"
+            };
+            json!({
+                "key": key,
+                "title": title,
+                "expected": expected,
+                "description": description,
+                "invoice": invoice,
+                "hash": hash,
+                "vendor_id": vendors.resolve(invoice).map(|found| found.vendor_id),
+                "status": status,
+            })
+        })
+        .collect()
 }
 
 fn read_request(reader: &mut BufReader<&mut TcpStream>) -> Result<Option<Request>> {
@@ -937,6 +1334,51 @@ mod tests {
             vec!["Paper".to_string(), "Ink".to_string()]
         );
         assert_eq!(invoices[0].amount, 500);
+    }
+
+    #[test]
+    fn sample_dataset_covers_clean_duplicate_and_above_cap_cases() {
+        let vendors = default_sample_vendors();
+        let cap = 10_000_000;
+        let dataset = build_sample_dataset(&vendors, cap);
+        assert!(dataset.clean.amount <= cap);
+        assert!(dataset.above_cap.amount > cap);
+
+        let history = vec![dataset.history.clone()];
+        let no_pending = PendingMap::new();
+        let clean_decision = evaluate_invoice(&dataset.clean, &history, &no_pending, &vendors);
+        assert_eq!(clean_decision.verdict, doppel_matcher::Verdict::Clear);
+
+        let disguised_decision =
+            evaluate_invoice(&dataset.disguised, &history, &no_pending, &vendors);
+        assert_eq!(disguised_decision.verdict, doppel_matcher::Verdict::Hold);
+        assert!(disguised_decision
+            .reasons
+            .iter()
+            .any(|reason| reason.code == "duplicate_number"));
+
+        let above_cap_decision =
+            evaluate_invoice(&dataset.above_cap, &history, &no_pending, &vendors);
+        assert_eq!(above_cap_decision.verdict, doppel_matcher::Verdict::Clear);
+
+        let mut pending = PendingMap::new();
+        for invoice in [&dataset.disguised, &dataset.above_cap] {
+            pending.insert(
+                invoice_hash_hex(invoice),
+                PendingEntry {
+                    invoice: invoice.clone(),
+                    vendor_id: vendors.resolve(invoice).unwrap().vendor_id,
+                },
+            );
+        }
+        let payload = build_sample_payload(&dataset, &vendors, &history, &pending);
+        assert_eq!(payload.len(), 3);
+        assert_eq!(payload[0]["key"], "clean");
+        assert_eq!(payload[0]["status"], "Ready");
+        assert_eq!(payload[1]["key"], "disguised");
+        assert_eq!(payload[1]["status"], "Held");
+        assert_eq!(payload[2]["key"], "above_cap");
+        assert_eq!(payload[2]["status"], "Held");
     }
 
     #[test]

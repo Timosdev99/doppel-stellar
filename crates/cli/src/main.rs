@@ -334,7 +334,9 @@ fn canonical_vendor_id(invoice: &Invoice, vendors: &VendorRegistry) -> Result<St
         None => {
             let normalized = normalize_vendor(&invoice.vendor);
             if normalized.is_empty() {
-                bail!("cannot derive a vendor id from empty vendor name");
+                bail!(
+                    "Cannot derive a vendor ID from an empty vendor name. Enter a non-empty vendor name and retry."
+                );
             }
             Ok(normalized)
         }
@@ -458,8 +460,7 @@ fn fetch_status(
         Ok(InvoiceStatus::Missing)
     } else {
         bail!(
-            "could not parse invoice status from stellar output: {}",
-            output.stdout
+            "Could not read invoice status from the escrow contract. Run ./scripts/deploy.sh, source .env, and retry; if using the web UI, restart doppel serve."
         )
     }
 }
@@ -480,25 +481,101 @@ struct StellarOutput {
 
 fn run_stellar(args: &[String]) -> Result<StellarOutput> {
     let binary = std::env::var("STELLAR_BIN").unwrap_or_else(|_| "stellar".to_string());
-    let output = Command::new(&binary)
-        .args(args)
-        .output()
-        .with_context(|| format!("failed to run {binary}; is the Stellar CLI installed?"))?;
+    let output = Command::new(&binary).args(args).output().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!(
+                "Stellar CLI not found ('{binary}'). Install Stellar CLI 30.x and make sure 'stellar' is on PATH, or set STELLAR_BIN=/absolute/path/to/stellar, then retry."
+            )
+        } else {
+            anyhow::anyhow!(
+                "Could not start Stellar CLI '{binary}': {error}. Check STELLAR_BIN and file permissions, then retry."
+            )
+        }
+    })?;
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     if !output.status.success() {
-        bail!(
-            "{binary} {} failed with status {}\nstdout: {}\nstderr: {}",
-            args.join(" "),
-            output.status,
-            stdout.trim(),
-            stderr.trim()
-        );
+        return Err(anyhow::anyhow!(explain_stellar_failure(
+            args, &stdout, &stderr
+        )));
     }
-    Ok(StellarOutput {
-        stdout,
-        tx_hash: extract_tx_hash(&stderr),
-    })
+    let tx_hash = extract_tx_hash(&stderr).or_else(|| extract_tx_hash(&stdout));
+    Ok(StellarOutput { stdout, tx_hash })
+}
+
+fn explain_stellar_failure(args: &[String], stdout: &str, stderr: &str) -> String {
+    let command = args
+        .iter()
+        .find(|arg| matches!(arg.as_str(), "submit" | "approve" | "reject" | "status"))
+        .map(String::as_str)
+        .unwrap_or("contract call");
+    let combined = format!("{stdout}\n{stderr}");
+    let lower = combined.to_ascii_lowercase();
+
+    let fix = if lower.contains("error(contract, #3)")
+        || lower.contains("duplicateinvoice")
+        || lower.contains("duplicate invoice")
+    {
+        "this invoice hash already exists on the escrow contract. Use a new invoice or run ./scripts/demo.sh to deploy a fresh contract."
+    } else if lower.contains("error(contract, #2)")
+        || lower.contains("vendornotregistered")
+        || lower.contains("vendor not registered")
+    {
+        "the vendor is not registered on the escrow contract. Register its wallet with set_vendor_wallet (see README) or run ./scripts/deploy.sh, then retry."
+    } else if lower.contains("error(contract, #5)")
+        || lower.contains("invoicenotfound")
+        || lower.contains("invoice not found")
+    {
+        "no on-chain invoice matches this hash. Submit the invoice with Check and pay (or doppel pay) before approving or rejecting it."
+    } else if lower.contains("error(contract, #6)")
+        || lower.contains("notheld")
+        || lower.contains("not held")
+    {
+        "the invoice is not currently Held on-chain. Refresh the Held tab; it may already be Paid or Rejected."
+    } else if lower.contains("error(contract, #4)")
+        || lower.contains("invalidamount")
+        || lower.contains("invalid amount")
+    {
+        "the invoice amount must be a positive number of stroops. Correct the amount and retry."
+    } else if lower.contains("error(contract, #7)")
+        || lower.contains("invalidvendorid")
+        || lower.contains("invalid vendor id")
+    {
+        "the vendor ID is invalid. Use a non-empty vendor name and retry."
+    } else if lower.contains("error(contract, #1)") || lower.contains("invalidconfig") {
+        "the escrow contract configuration is invalid. Run ./scripts/deploy.sh to deploy a fresh contract."
+    } else if lower.contains("account not found")
+        || (lower.contains("identity") && lower.contains("not found"))
+        || lower.contains("keypair")
+        || lower.contains("no such file or directory")
+    {
+        "the Stellar signing identity was not found. Run ./scripts/deploy.sh to create and fund the operator/approver identities, source .env, then retry."
+    } else if lower.contains("contract not found")
+        || lower.contains("missing contract")
+        || lower.contains("no such contract")
+    {
+        "the contract ID was not found on this network. Run ./scripts/deploy.sh to deploy a fresh escrow, source .env, then retry."
+    } else if lower.contains("error sending request")
+        || lower.contains("connection")
+        || lower.contains("dns")
+        || lower.contains("timed out")
+        || lower.contains("timeout")
+        || lower.contains("failed to connect")
+        || lower.contains("network")
+    {
+        "could not reach Stellar Testnet. Check internet access, DNS/proxy settings, then run ./scripts/check-prerequisites.sh and retry."
+    } else if lower.contains("unauthor")
+        || lower.contains("require_auth")
+        || lower.contains("not authorized")
+    {
+        "the signer is not authorized for this action. Pay requires DOPPEL_OPERATOR; approve/reject require DOPPEL_APPROVER. Check .env and retry."
+    } else if lower.contains("insufficient") || lower.contains("tx_insufficient_balance") {
+        "the escrow or source account lacks testnet XLM. Fund the account with Friendbot or run ./scripts/deploy.sh to seed a fresh escrow."
+    } else {
+        "Stellar CLI command failed. Run ./scripts/check-prerequisites.sh, check data/deploy.log, or run ./scripts/demo.sh for a fresh testnet deployment."
+    };
+
+    format!("{command} failed: {fix}")
 }
 
 fn extract_tx_hash(stderr: &str) -> Option<String> {
@@ -684,20 +761,36 @@ fn evaluate_invoice(
 }
 
 fn read_invoice(path: &Path) -> Result<Invoice> {
-    let raw = fs::read_to_string(path)
-        .with_context(|| format!("failed to read invoice {}", path.display()))?;
-    serde_json::from_str(&raw)
-        .with_context(|| format!("failed to parse invoice {}", path.display()))
+    let raw = fs::read_to_string(path).with_context(|| {
+        format!(
+            "Failed to read invoice {}. Check the path and pass a valid invoice JSON file.",
+            path.display()
+        )
+    })?;
+    serde_json::from_str(&raw).with_context(|| {
+        format!(
+            "Failed to parse invoice {}. Expected JSON fields: vendor, number, amount (stroops string), issued_day, items, wallet.",
+            path.display()
+        )
+    })
 }
 
 fn load_history(path: &Path) -> Result<Vec<Invoice>> {
     if !path.exists() {
         return Ok(Vec::new());
     }
-    let raw = fs::read_to_string(path)
-        .with_context(|| format!("failed to read history {}", path.display()))?;
-    serde_json::from_str(&raw)
-        .with_context(|| format!("failed to parse history {}", path.display()))
+    let raw = fs::read_to_string(path).with_context(|| {
+        format!(
+            "Failed to read history {}. Check file permissions.",
+            path.display()
+        )
+    })?;
+    serde_json::from_str(&raw).with_context(|| {
+        format!(
+            "Failed to parse history {}. Expected a JSON array of invoices; fix or remove the file and retry.",
+            path.display()
+        )
+    })
 }
 
 fn save_history(path: &Path, history: &[Invoice]) -> Result<()> {
@@ -711,20 +804,36 @@ fn load_vendors(path: &Path) -> Result<VendorRegistry> {
             path.display()
         );
     }
-    let raw = fs::read_to_string(path)
-        .with_context(|| format!("failed to read vendors {}", path.display()))?;
-    serde_json::from_str(&raw)
-        .with_context(|| format!("failed to parse vendors {}", path.display()))
+    let raw = fs::read_to_string(path).with_context(|| {
+        format!(
+            "Failed to read vendors {}. Check file permissions.",
+            path.display()
+        )
+    })?;
+    serde_json::from_str(&raw).with_context(|| {
+        format!(
+            "Failed to parse vendors {}. Expected a JSON object mapping vendor IDs to wallet addresses; rerun ./scripts/deploy.sh or fix the file.",
+            path.display()
+        )
+    })
 }
 
 fn load_pending(path: &Path) -> Result<PendingMap> {
     if !path.exists() {
         return Ok(PendingMap::new());
     }
-    let raw = fs::read_to_string(path)
-        .with_context(|| format!("failed to read pending invoices {}", path.display()))?;
-    serde_json::from_str(&raw)
-        .with_context(|| format!("failed to parse pending invoices {}", path.display()))
+    let raw = fs::read_to_string(path).with_context(|| {
+        format!(
+            "Failed to read pending invoices {}. Check file permissions.",
+            path.display()
+        )
+    })?;
+    serde_json::from_str(&raw).with_context(|| {
+        format!(
+            "Failed to parse pending invoices {}. Expected a JSON object mapping invoice hashes to pending entries; fix or remove the file and retry.",
+            path.display()
+        )
+    })
 }
 
 fn save_pending(path: &Path, pending: &PendingMap) -> Result<()> {
@@ -765,6 +874,50 @@ mod tests {
             ],
             wallet: "GACME".to_string(),
         }
+    }
+
+    #[test]
+    fn stellar_failures_map_to_actionable_fixes() {
+        let args = vec![
+            "contract".to_string(),
+            "invoke".to_string(),
+            "submit".to_string(),
+        ];
+        let duplicate =
+            explain_stellar_failure(&args, "", "HostError: Error(Contract, #3) DuplicateInvoice");
+        assert!(duplicate.starts_with("submit failed:"));
+        assert!(duplicate.contains("fresh contract"));
+
+        let vendor = explain_stellar_failure(
+            &args,
+            "",
+            "HostError: Error(Contract, #2) VendorNotRegistered",
+        );
+        assert!(vendor.contains("set_vendor_wallet"));
+
+        let approve_args = vec![
+            "contract".to_string(),
+            "invoke".to_string(),
+            "approve".to_string(),
+            "--invoice_hash".to_string(),
+            "abc".to_string(),
+        ];
+        let not_held =
+            explain_stellar_failure(&approve_args, "", "HostError: Error(Contract, #6) NotHeld");
+        assert!(not_held.contains("approve failed"));
+        assert!(not_held.contains("not currently Held"));
+
+        let network =
+            explain_stellar_failure(&args, "error sending request: connection timed out", "");
+        assert!(network.contains("check-prerequisites.sh"));
+    }
+
+    #[test]
+    fn extracts_transaction_hash_from_stellar_output() {
+        let hash = "a".repeat(64);
+        let line = format!("explorer: https://stellar.expert/explorer/testnet/tx/{hash}");
+        assert_eq!(extract_tx_hash(&line), Some(hash));
+        assert_eq!(extract_tx_hash("no hash here"), None);
     }
 
     #[test]

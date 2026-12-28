@@ -8,6 +8,20 @@ if [[ -d "$HOME/.local/bin" ]]; then
   export PATH="$PATH:$HOME/.local/bin"
 fi
 
+if [[ "${DOPPEL_SKIP_PREREQ_CHECK:-0}" != "1" ]]; then
+  "$ROOT/scripts/check-prerequisites.sh"
+fi
+
+on_error() {
+  local code=$?
+  trap - ERR
+  echo >&2
+  echo "error: deployment failed (exit $code)." >&2
+  echo "Fix: run ./scripts/check-prerequisites.sh, check data/deploy.log, then retry ./scripts/deploy.sh." >&2
+  exit "$code"
+}
+trap on_error ERR
+
 if ! command -v stellar >/dev/null 2>&1; then
   echo "error: Stellar CLI ('stellar') is required to deploy the escrow contract." >&2
   exit 1
