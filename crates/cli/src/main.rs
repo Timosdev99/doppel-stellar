@@ -1,7 +1,8 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use doppel_matcher::{
-    evaluate, invoice_hash_hex, normalize_vendor, Decision, Invoice, VendorRegistry, Verdict,
+    evaluate_with_policy, invoice_hash_hex, normalize_vendor, Decision, Invoice, MatchPolicy,
+    VendorRegistry, Verdict, DATE_WINDOW_DAYS, DEFAULT_AMOUNT_TOLERANCE_BPS,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -39,6 +40,20 @@ struct Cli {
         default_value = "data/pending.json"
     )]
     pending: PathBuf,
+    #[arg(
+        long,
+        global = true,
+        env = "DOPPEL_DATE_WINDOW_DAYS",
+        default_value_t = DATE_WINDOW_DAYS
+    )]
+    date_window_days: u32,
+    #[arg(
+        long,
+        global = true,
+        env = "DOPPEL_AMOUNT_TOLERANCE_BPS",
+        default_value_t = DEFAULT_AMOUNT_TOLERANCE_BPS
+    )]
+    amount_tolerance_bps: u32,
     #[command(subcommand)]
     command: Commands,
 }
@@ -139,13 +154,18 @@ fn main() {
 
 fn run() -> Result<()> {
     let cli = Cli::parse();
+    let policy = MatchPolicy {
+        date_window_days: cli.date_window_days,
+        amount_tolerance_bps: cli.amount_tolerance_bps,
+    };
     match cli.command {
         Commands::Check { invoice } => {
             let invoice = read_invoice(&invoice)?;
             let history = load_history(&cli.history)?;
             let vendors = load_vendors(&cli.vendors)?;
             let pending = load_pending(&cli.pending)?;
-            let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
+            let decision =
+                evaluate_invoice_with_policy(&invoice, &history, &pending, &vendors, policy);
             print_decision(&decision);
         }
         Commands::Pay {
@@ -162,6 +182,7 @@ fn run() -> Result<()> {
                 &contract_id,
                 &network,
                 &source_account,
+                policy,
             )?;
         }
         Commands::Approve {
@@ -188,7 +209,7 @@ fn run() -> Result<()> {
             reject(&hash, &cli.pending, &contract_id, &network, &source_account)?;
         }
         Commands::Eval { cases } => {
-            eval(&cases)?;
+            eval(&cases, policy)?;
         }
         Commands::Serve {
             contract_id,
@@ -206,6 +227,7 @@ fn run() -> Result<()> {
                 operator,
                 approver,
                 port,
+                policy,
             };
             serve::run(config)?;
         }
@@ -213,6 +235,7 @@ fn run() -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn pay(
     invoice_path: &Path,
     history_path: &Path,
@@ -221,12 +244,13 @@ fn pay(
     contract_id: &str,
     network: &str,
     source_account: &str,
+    policy: MatchPolicy,
 ) -> Result<()> {
     let invoice = read_invoice(invoice_path)?;
     let mut history = load_history(history_path)?;
     let vendors = load_vendors(vendors_path)?;
     let mut pending = load_pending(pending_path)?;
-    let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
+    let decision = evaluate_invoice_with_policy(&invoice, &history, &pending, &vendors, policy);
     print_decision(&decision);
 
     let vendor_id = canonical_vendor_id(&invoice, &vendors)?;
@@ -612,7 +636,7 @@ fn print_decision(decision: &Decision) {
     }
 }
 
-fn eval(cases_path: &Path) -> Result<()> {
+fn eval(cases_path: &Path, policy: MatchPolicy) -> Result<()> {
     let raw = fs::read_to_string(cases_path)
         .with_context(|| format!("failed to read {}", cases_path.display()))?;
     let data: EvalData = serde_json::from_str(&raw)
@@ -630,7 +654,13 @@ fn eval(cases_path: &Path) -> Result<()> {
     let mut category_stats: BTreeMap<String, Tally> = BTreeMap::new();
 
     for case in &data.cases {
-        let decision = evaluate(&case.invoice, &data.history, &data.pending, &data.vendors);
+        let decision = evaluate_with_policy(
+            &case.invoice,
+            &data.history,
+            &data.pending,
+            &data.vendors,
+            &policy,
+        );
         let doppel_predicted = decision.verdict;
         let baseline_predicted = if baseline_hashes.contains(&invoice_hash_hex(&case.invoice)) {
             Verdict::Hold
@@ -747,17 +777,18 @@ impl Tally {
     }
 }
 
-fn evaluate_invoice(
+fn evaluate_invoice_with_policy(
     invoice: &Invoice,
     history: &[Invoice],
     pending: &PendingMap,
     vendors: &VendorRegistry,
+    policy: MatchPolicy,
 ) -> Decision {
     let pending_invoices: Vec<Invoice> = pending
         .values()
         .map(|entry| entry.invoice.clone())
         .collect();
-    evaluate(invoice, history, &pending_invoices, vendors)
+    evaluate_with_policy(invoice, history, &pending_invoices, vendors, &policy)
 }
 
 fn read_invoice(path: &Path) -> Result<Invoice> {
@@ -938,7 +969,13 @@ mod tests {
             },
         );
 
-        let decision = evaluate_invoice(&candidate, &[], &pending, &registry());
+        let decision = evaluate_invoice_with_policy(
+            &candidate,
+            &[],
+            &pending,
+            &registry(),
+            MatchPolicy::default(),
+        );
         assert_eq!(decision.verdict, Verdict::Hold);
         assert!(decision
             .reasons

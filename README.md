@@ -30,7 +30,7 @@ Doppel uses Stellar where blockchain adds the most value:
 ## What works today
 
 - Workspace with three Rust crates: `crates/matcher`, `crates/cli`, and `contracts/escrow`.
-- Deterministic matcher with normalization, Jaro-Winkler vendor matching, item Jaccard similarity, date-window and duplicate-number rules, plus stable invoice hashing.
+- Deterministic matcher with normalization, Jaro-Winkler vendor matching, token-aware item similarity, configurable amount tolerance and date window, duplicate-number rules, plus stable invoice hashing.
 - CLI with `check`, `pay`, `approve`, `reject`, `eval`, and `serve` commands.
 - Local web UI via `doppel serve`: dashboard-style payment operations view with live metrics, a dynamic Invoice received → Risk checked → Payment decision → Settled flow, one-click **Try scenario** sample cards, held approval cases with reasons and recommended actions, visible Local/Testnet/Held/Paid/Rejected badges, “Why was this held?” reason codes with side-by-side invoice comparisons, JSON upload, and CSV paid-history import.
 - Soroban escrow contract with operator/approver roles, on-chain vendor wallet registry, per-invoice auto-pay cap, held/rejected/paid states, events, TTL extension, and duplicate-hash protection.
@@ -329,7 +329,9 @@ Normalization:
 - Vendor names: lowercase, split on non-alphanumeric characters, drop empty tokens, strip trailing legal suffixes `ltd`, `limited`, `inc`, `llc`, `plc`, `co`, join with single spaces.
 - Invoice numbers: uppercase, remove non-alphanumeric characters, strip leading zeros from each digit run before joining.
 - Item names: lowercase, split on non-alphanumeric characters, join with single spaces.
-- Item similarity is the Jaccard similarity of the normalized item sets; an empty union scores `0.0`.
+- Item similarity is the maximum of normalized item-set Jaccard and normalized token-set Jaccard; an empty union scores `0.0`. Token similarity catches reworded line items such as "Monthly dashboard subscription" vs "Dashboard subscription monthly".
+- Amount tolerance defaults to `100` basis points (1%, capped at 100) and requires the same vendor, item similarity, and date window; amount tolerance alone never holds an invoice.
+- The date window defaults to 14 days. It is configurable, for example 35 days for subscription cadence or 45 days for monthly bills, without changing the global default.
 - Two invoices are considered the same vendor if normalized names are equal, Jaro-Winkler `>= 0.90`, or both name-resolve to the same registered vendor ID. Wallet addresses are never used to identify vendors.
 
 An invoice is `Hold` if any rule fires:
@@ -339,9 +341,17 @@ An invoice is `Hold` if any rule fires:
 | `vendor_not_registered` | Vendor name cannot be resolved to a registered vendor ID (wallet is ignored) |
 | `wallet_mismatch` | Resolved vendor's invoice wallet differs from the registered wallet |
 | `duplicate_number` | Same vendor and same normalized number as a paid history or pending held invoice |
-| `similar_recent_invoice` | Same vendor, equal amount, item Jaccard `>= 0.60`, and `abs(issued_day difference) <= 14` vs paid history or pending held invoice |
+| `similar_recent_invoice` | Same vendor, amount within tolerance, item similarity `>= 0.60`, and date gap within the configured window (default 14 days) vs paid history or pending held invoice |
 
 Paid history and pending held invoices are scanned together (history first, then pending). `duplicate_number` takes precedence per earlier invoice and suppresses the similar-invoice check for that pair. A `Clear` verdict requires no reasons. Once a held invoice is rejected it is removed from pending and no longer participates in matching; an approved invoice moves into paid history.
+
+Matching policy overrides are available as global CLI flags or environment variables:
+
+```bash
+DOPPEL_DATE_WINDOW_DAYS=35 DOPPEL_AMOUNT_TOLERANCE_BPS=100 cargo run --quiet -p doppel-cli -- check invoice.json
+```
+
+The equivalent flags are `--date-window-days` and `--amount-tolerance-bps`. The defaults remain 14 days and 100 bps so the synthetic evaluation stays at 44/44; raising the date window applies only to the process or server where it is configured.
 
 ### Invoice hash
 
@@ -352,9 +362,10 @@ vendor:<byte-length>:<vendor-as-received>\n
 number:<byte-length>:<number-as-received>\n
 amount:<byte-length>:<amount decimal string>\n
 issued_day:<byte-length>:<issued_day decimal string>\n
+wallet:<byte-length>:<wallet-as-received>\n
 ```
 
-The hash is computed over the invoice fields as received (no normalization), so the contract outcome depends on exactly the invoice submitted. The CLI and matcher share the implementation in `crates/matcher`.
+The hash is computed over the invoice fields as received (no normalization), so the contract outcome depends on exactly the invoice submitted. Including `wallet` prevents an attacker from occupying the genuine invoice's hash with a fake payout wallet and blocking the real payment. The CLI and matcher share the implementation in `crates/matcher`.
 
 ## Evaluation
 
@@ -443,7 +454,7 @@ cargo run --quiet -p doppel-cli -- reject <held-invoice-hash>
 cargo run --quiet -p doppel-cli -- approve <held-invoice-hash>
 ```
 
-`check` and `pay` evaluate against paid history and `data/pending.json` (held invoices); `reject` removes the entry from pending and `approve` moves it into history. `pay` reads `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK` (default `testnet`), and `DOPPEL_OPERATOR` (default `doppel-operator`). `approve` and `reject` read `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, and `DOPPEL_APPROVER` (default `doppel-approver`). Local file locations are configurable with `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, and `DOPPEL_PENDING` or the matching `--history`, `--vendors`, `--pending` flags. `STELLAR_BIN` can override the `stellar` executable name.
+`check` and `pay` evaluate against paid history and `data/pending.json` (held invoices); `reject` removes the entry from pending and `approve` moves it into history. `pay` reads `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK` (default `testnet`), and `DOPPEL_OPERATOR` (default `doppel-operator`). `approve` and `reject` read `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, and `DOPPEL_APPROVER` (default `doppel-approver`). Local file locations are configurable with `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, and `DOPPEL_PENDING` or the matching `--history`, `--vendors`, `--pending` flags. Matching policy is configurable with `DOPPEL_DATE_WINDOW_DAYS`, `DOPPEL_AMOUNT_TOLERANCE_BPS` (capped at 100 bps), or `--date-window-days` / `--amount-tolerance-bps`. `STELLAR_BIN` can override the `stellar` executable name.
 
 `.env.example` documents the variables generated by the deployment scripts.
 
@@ -459,7 +470,7 @@ cargo run --quiet -p doppel-cli -- serve
 # open http://127.0.0.1:8787
 ```
 
-The server uses `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, `DOPPEL_PENDING`, `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, `DOPPEL_OPERATOR`, `DOPPEL_APPROVER`, and `STELLAR_BIN`. `--port` (or `DOPPEL_SERVE_PORT`, default `8787`) changes the port and `--contract-id` overrides the contract ID. If no contract ID is configured, check and CSV import still work, while pay/approve/reject return a clear error until you deploy, source `.env`, and restart the server. If `stellar` is installed outside the server's `PATH`, set `STELLAR_BIN` in `.env` to its absolute path before starting the server.
+The server uses `DOPPEL_HISTORY`, `DOPPEL_VENDORS`, `DOPPEL_PENDING`, `DOPPEL_CONTRACT_ID`, `STELLAR_NETWORK`, `DOPPEL_OPERATOR`, `DOPPEL_APPROVER`, `DOPPEL_DATE_WINDOW_DAYS`, `DOPPEL_AMOUNT_TOLERANCE_BPS`, and `STELLAR_BIN`. `--port` (or `DOPPEL_SERVE_PORT`, default `8787`) changes the port and `--contract-id` overrides the contract ID. If no contract ID is configured, check and CSV import still work, while pay/approve/reject return a clear error until you deploy, source `.env`, and restart the server. If `stellar` is installed outside the server's `PATH`, set `STELLAR_BIN` in `.env` to its absolute path before starting the server.
 
 From the page:
 
@@ -493,9 +504,9 @@ scripts/
 
 ## Testnet deployment
 
-Last verified on **2026-12-26** on Stellar Testnet using Stellar CLI 30.1.0, after the vendor-resolution and pending-matching fixes.
+Last verified on **2026-12-29** on Stellar Testnet using Stellar CLI 30.1.0, after the wallet-bound invoice hash and matcher policy updates.
 
-- Contract: [`CAIPJNOQZYEMCCRTJO2AU6WEGRKEBIDUHP2ODUUUUTBIONXE2XNPYECR`](https://stellar.expert/explorer/testnet/contract/CAIPJNOQZYEMCCRTJO2AU6WEGRKEBIDUHP2ODUUUUTBIONXE2XNPYECR)
+- Contract: [`CDGU5BBB6F5KGTH6ZBQZFAZONEE3I5A4YODSS2IX3C3DCRFHVEMHCTS3`](https://stellar.expert/explorer/testnet/contract/CDGU5BBB6F5KGTH6ZBQZFAZONEE3I5A4YODSS2IX3C3DCRFHVEMHCTS3)
 - Native XLM SAC: `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
 - Operator: `GD2DTQEDUSTJ2FWE2MH5UBZK3YIVMA7CYWTVKBQXOFYKUNAW3OGRR5HS`
 - Approver: `GDLPR3K4GKBUNBGJRLH6RLLBZ5POZRPPVOYNEFCB6LX4B3UEKGXRPGDO`
@@ -503,16 +514,16 @@ Last verified on **2026-12-26** on Stellar Testnet using Stellar CLI 30.1.0, aft
 
 | Action | Transaction |
 | --- | --- |
-| Deploy escrow contract | [`f3e896bcffc6fdba433aa447baf98b83b2e4ed129cf041ad692dc82c200a03c4`](https://stellar.expert/explorer/testnet/tx/f3e896bcffc6fdba433aa447baf98b83b2e4ed129cf041ad692dc82c200a03c4) |
-| Seed contract with 10 XLM (100,000,000 stroops) | [`388c0c8174f09fc2c38d06feceabe1bb7bec921fc0d2bd364d40eceac883bd27`](https://stellar.expert/explorer/testnet/tx/388c0c8174f09fc2c38d06feceabe1bb7bec921fc0d2bd364d40eceac883bd27) |
-| Register `acme analytics` wallet | [`37a8f0e612f977292768d4e3837776bd972ece75665bf5560bcb5ef0f71029b4`](https://stellar.expert/explorer/testnet/tx/37a8f0e612f977292768d4e3837776bd972ece75665bf5560bcb5ef0f71029b4) |
-| Register `northwind supply` wallet | [`f6841bc7428965f1440f8671ddf3ba8ec191187957778880378f4bacd0a96548`](https://stellar.expert/explorer/testnet/tx/f6841bc7428965f1440f8671ddf3ba8ec191187957778880378f4bacd0a96548) |
-| Demo: clean Acme invoice paid | [`ff68623890a2d63e0556d1a2418dbf8b067a85be7d2162d0df5806b70bc7d166`](https://stellar.expert/explorer/testnet/tx/ff68623890a2d63e0556d1a2418dbf8b067a85be7d2162d0df5806b70bc7d166) |
-| Demo: disguised duplicate held | [`f6ef85fcbaaf4051d29e5eec97068b55a1d02afb3a27725db09d1f15459deef1`](https://stellar.expert/explorer/testnet/tx/f6ef85fcbaaf4051d29e5eec97068b55a1d02afb3a27725db09d1f15459deef1) |
-| Demo: held duplicate rejected | [`6f410e82f445de1e681527030d44884dac40b7dcaf4fa16377b5958bd036b785`](https://stellar.expert/explorer/testnet/tx/6f410e82f445de1e681527030d44884dac40b7dcaf4fa16377b5958bd036b785) |
-| Demo: genuine Northwind invoice paid | [`3e2b042baf74eb27eb981ce63e89622fae9b32a689937e702ff8549d398845e6`](https://stellar.expert/explorer/testnet/tx/3e2b042baf74eb27eb981ce63e89622fae9b32a689937e702ff8549d398845e6) |
-| Demo: above-cap invoice held | [`0f054052190af51cbf58f9b702ccf3607520841a5cb0fe4662888f904a571623`](https://stellar.expert/explorer/testnet/tx/0f054052190af51cbf58f9b702ccf3607520841a5cb0fe4662888f904a571623) |
-| Demo: above-cap invoice approved and paid | [`409fbce36113f84979603fec829b1efa6e9f0c9abf5c13ddc43deded6a367980`](https://stellar.expert/explorer/testnet/tx/409fbce36113f84979603fec829b1efa6e9f0c9abf5c13ddc43deded6a367980) |
+| Deploy escrow contract | [`d2e0231e9b70224be220b983a62180157721cf999fe5155829ce7b5a6a3fe32a`](https://stellar.expert/explorer/testnet/tx/d2e0231e9b70224be220b983a62180157721cf999fe5155829ce7b5a6a3fe32a) |
+| Seed contract with 10 XLM (100,000,000 stroops) | [`a76ce0c1e6db4da97c535461e164baa7dafc638cfd9a99afb60e29d22e3226b1`](https://stellar.expert/explorer/testnet/tx/a76ce0c1e6db4da97c535461e164baa7dafc638cfd9a99afb60e29d22e3226b1) |
+| Register `acme analytics` wallet | [`25147f79559b7d2db9f6b3030f3464de28b623354756338860293b73cac780f7`](https://stellar.expert/explorer/testnet/tx/25147f79559b7d2db9f6b3030f3464de28b623354756338860293b73cac780f7) |
+| Register `northwind supply` wallet | [`ab4484517bb2ca2e32d0ac2a48bf6843d4f8309f5e9af046353e6215e64235c4`](https://stellar.expert/explorer/testnet/tx/ab4484517bb2ca2e32d0ac2a48bf6843d4f8309f5e9af046353e6215e64235c4) |
+| Demo: clean Acme invoice paid | [`367e417f7479737d0feb0f6cbef41a465511239c293deef061a6a521be105774`](https://stellar.expert/explorer/testnet/tx/367e417f7479737d0feb0f6cbef41a465511239c293deef061a6a521be105774) |
+| Demo: disguised duplicate held | [`139c60ab0880fb7a0072787908cd1bbabc611e2805db7bfb0e6959886740dd48`](https://stellar.expert/explorer/testnet/tx/139c60ab0880fb7a0072787908cd1bbabc611e2805db7bfb0e6959886740dd48) |
+| Demo: held duplicate rejected | [`ce67cdfeb6de8c1b50e421128470d18e43b1a9a584d2afff859de06774b33aed`](https://stellar.expert/explorer/testnet/tx/ce67cdfeb6de8c1b50e421128470d18e43b1a9a584d2afff859de06774b33aed) |
+| Demo: genuine Northwind invoice paid | [`7f3a2485561a27a6ce7519909dc45c7d2c53302af2538d87d06d0cf753f9efe6`](https://stellar.expert/explorer/testnet/tx/7f3a2485561a27a6ce7519909dc45c7d2c53302af2538d87d06d0cf753f9efe6) |
+| Demo: above-cap invoice held | [`1a76edf52ec24e82faea1551107b32002af09416382a93153e66d985704fe169`](https://stellar.expert/explorer/testnet/tx/1a76edf52ec24e82faea1551107b32002af09416382a93153e66d985704fe169) |
+| Demo: above-cap invoice approved and paid | [`b2427851003cd7b6e8ad8c4ba65f62c95fa5a96e6d8ad579e5342a404a7ea8eb`](https://stellar.expert/explorer/testnet/tx/b2427851003cd7b6e8ad8c4ba65f62c95fa5a96e6d8ad579e5342a404a7ea8eb) |
 
 ### Verification path
 

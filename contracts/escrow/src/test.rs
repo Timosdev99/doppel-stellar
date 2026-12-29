@@ -383,3 +383,27 @@ fn roles_are_enforced_for_every_privileged_call() {
     client.reject(&invoice_hash);
     assert_eq!(client.status(&invoice_hash), InvoiceStatus::Rejected);
 }
+
+#[test]
+fn rejected_fake_wallet_hash_does_not_block_genuine_invoice() {
+    let s = setup();
+    let client = EscrowClient::new(&s.env, &s.contract_id);
+    let token = TokenClient::new(&s.env, &s.token);
+    let vendor_id = vendor(&s.env, "acme");
+    let wallet = Address::generate(&s.env);
+    client.set_vendor_wallet(&vendor_id, &wallet);
+
+    let fake_hash = hash(&s.env, 10);
+    let genuine_hash = hash(&s.env, 11);
+
+    client.submit(&fake_hash, &vendor_id, &500_000, &true);
+    client.reject(&fake_hash);
+    assert_eq!(client.status(&fake_hash), InvoiceStatus::Rejected);
+    assert_eq!(token.balance(&wallet), 0);
+
+    client.submit(&genuine_hash, &vendor_id, &500_000, &false);
+    assert_eq!(client.status(&fake_hash), InvoiceStatus::Rejected);
+    assert_eq!(client.status(&genuine_hash), InvoiceStatus::Paid);
+    assert_eq!(token.balance(&wallet), 500_000);
+    assert_eq!(token.balance(&s.contract_id), CONTRACT_BALANCE - 500_000);
+}

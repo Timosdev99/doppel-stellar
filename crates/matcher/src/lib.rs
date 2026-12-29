@@ -6,6 +6,25 @@ use strsim::jaro_winkler;
 pub const JW_VENDOR_THRESHOLD: f64 = 0.90;
 pub const ITEM_JACCARD_THRESHOLD: f64 = 0.60;
 pub const DATE_WINDOW_DAYS: u32 = 14;
+pub const SUBSCRIPTION_DATE_WINDOW_DAYS: u32 = 35;
+pub const MONTHLY_DATE_WINDOW_DAYS: u32 = 45;
+pub const DEFAULT_AMOUNT_TOLERANCE_BPS: u32 = 100;
+pub const MAX_AMOUNT_TOLERANCE_BPS: u32 = 100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MatchPolicy {
+    pub date_window_days: u32,
+    pub amount_tolerance_bps: u32,
+}
+
+impl Default for MatchPolicy {
+    fn default() -> Self {
+        Self {
+            date_window_days: DATE_WINDOW_DAYS,
+            amount_tolerance_bps: DEFAULT_AMOUNT_TOLERANCE_BPS,
+        }
+    }
+}
 
 const LEGAL_SUFFIXES: &[&str] = &["ltd", "limited", "inc", "llc", "plc", "co"];
 
@@ -193,6 +212,50 @@ pub fn item_jaccard(left: &[String], right: &[String]) -> f64 {
     intersection as f64 / union as f64
 }
 
+pub fn item_token_jaccard(left: &[String], right: &[String]) -> f64 {
+    let left: BTreeSet<String> = left
+        .iter()
+        .flat_map(|item| {
+            normalize_item(item)
+                .split_whitespace()
+                .map(ToOwned::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let right: BTreeSet<String> = right
+        .iter()
+        .flat_map(|item| {
+            normalize_item(item)
+                .split_whitespace()
+                .map(ToOwned::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let union = left.union(&right).count();
+    if union == 0 {
+        return 0.0;
+    }
+    let intersection = left.intersection(&right).count();
+    intersection as f64 / union as f64
+}
+
+pub fn item_similarity(left: &[String], right: &[String]) -> f64 {
+    item_jaccard(left, right).max(item_token_jaccard(left, right))
+}
+
+pub fn amount_within_tolerance(left: i128, right: i128, tolerance_bps: u32) -> bool {
+    if left == right {
+        return true;
+    }
+    let tolerance_bps = tolerance_bps.min(MAX_AMOUNT_TOLERANCE_BPS);
+    if tolerance_bps == 0 {
+        return false;
+    }
+    let difference = left.abs_diff(right);
+    let base = left.unsigned_abs().max(right.unsigned_abs());
+    difference.saturating_mul(10_000) <= base.saturating_mul(u128::from(tolerance_bps))
+}
+
 pub fn same_vendor(left: &Invoice, right: &Invoice, registry: &VendorRegistry) -> bool {
     let left_name = normalize_vendor(&left.vendor);
     let right_name = normalize_vendor(&right.vendor);
@@ -224,6 +287,7 @@ pub fn invoice_hash(invoice: &Invoice) -> [u8; 32] {
     write_hash_field(&mut buffer, "number", &invoice.number);
     write_hash_field(&mut buffer, "amount", &invoice.amount.to_string());
     write_hash_field(&mut buffer, "issued_day", &invoice.issued_day.to_string());
+    write_hash_field(&mut buffer, "wallet", &invoice.wallet);
     Sha256::digest(&buffer).into()
 }
 
@@ -236,6 +300,16 @@ pub fn evaluate(
     history: &[Invoice],
     pending: &[Invoice],
     registry: &VendorRegistry,
+) -> Decision {
+    evaluate_with_policy(invoice, history, pending, registry, &MatchPolicy::default())
+}
+
+pub fn evaluate_with_policy(
+    invoice: &Invoice,
+    history: &[Invoice],
+    pending: &[Invoice],
+    registry: &VendorRegistry,
+    policy: &MatchPolicy,
 ) -> Decision {
     let mut reasons = Vec::new();
 
@@ -284,17 +358,25 @@ pub fn evaluate(
             continue;
         }
 
-        let similarity = item_jaccard(&invoice.items, &earlier.items);
+        let similarity = item_similarity(&invoice.items, &earlier.items);
         let day_gap = invoice.issued_day.abs_diff(earlier.issued_day);
-        if invoice.amount == earlier.amount
+        let amount_matches =
+            amount_within_tolerance(invoice.amount, earlier.amount, policy.amount_tolerance_bps);
+        if amount_matches
             && similarity >= ITEM_JACCARD_THRESHOLD
-            && day_gap <= DATE_WINDOW_DAYS
+            && day_gap <= policy.date_window_days
         {
             reasons.push(Reason {
                 code: "similar_recent_invoice".to_string(),
                 message: format!(
-                    "same vendor, amount {}, item similarity {:.2}, issued {} day(s) from earlier invoice \"{}\" from \"{}\" issued day {}",
-                    invoice.amount, similarity, day_gap, earlier.number, earlier.vendor, earlier.issued_day
+                    "same vendor, amount {} (earlier amount {}), item similarity {:.2}, issued {} day(s) from earlier invoice \"{}\" from \"{}\" issued day {}",
+                    invoice.amount,
+                    earlier.amount,
+                    similarity,
+                    day_gap,
+                    earlier.number,
+                    earlier.vendor,
+                    earlier.issued_day
                 ),
                 related_invoice: Some(index),
             });
@@ -626,5 +708,98 @@ mod tests {
         let mut changed = invoice.clone();
         changed.vendor.push('!');
         assert_ne!(hash, invoice_hash_hex(&changed));
+    }
+
+    #[test]
+    fn hash_changes_when_wallet_changes() {
+        let genuine = acme_invoice();
+        let mut fake = genuine.clone();
+        fake.wallet = "GATTACKER".to_string();
+        assert_ne!(invoice_hash_hex(&genuine), invoice_hash_hex(&fake));
+    }
+
+    #[test]
+    fn holds_amounts_within_tolerance_with_similar_items() {
+        let earlier = acme_invoice();
+        let within = Invoice {
+            number: "INV-0043".to_string(),
+            amount: 1_262_500,
+            issued_day: 20_010,
+            ..earlier.clone()
+        };
+        let decision = evaluate(&within, &[], std::slice::from_ref(&earlier), &registry());
+        assert_eq!(decision.verdict, Verdict::Hold);
+        assert!(decision
+            .reasons
+            .iter()
+            .any(|reason| reason.code == "similar_recent_invoice"));
+
+        let outside = Invoice {
+            number: "INV-0044".to_string(),
+            amount: 1_275_000,
+            issued_day: 20_010,
+            ..earlier
+        };
+        let decision = evaluate(&outside, &[], &[acme_invoice()], &registry());
+        assert_eq!(decision.verdict, Verdict::Clear);
+    }
+
+    #[test]
+    fn amount_tolerance_alone_does_not_hold() {
+        let earlier = acme_invoice();
+        let invoice = Invoice {
+            number: "INV-0043".to_string(),
+            amount: 1_250_001,
+            issued_day: 20_010,
+            items: vec!["Strategy workshop".to_string()],
+            ..earlier.clone()
+        };
+        let decision = evaluate(&invoice, &[], &[earlier], &registry());
+        assert_eq!(decision.verdict, Verdict::Clear);
+    }
+
+    #[test]
+    fn detects_reworded_line_items() {
+        let earlier = acme_invoice();
+        let invoice = Invoice {
+            number: "INV-0043".to_string(),
+            issued_day: 20_010,
+            items: vec![
+                "Subscription dashboard monthly".to_string(),
+                "Add-on data export".to_string(),
+            ],
+            ..earlier.clone()
+        };
+        assert!(item_jaccard(&invoice.items, &earlier.items) < ITEM_JACCARD_THRESHOLD);
+        let decision = evaluate(&invoice, &[], &[earlier], &registry());
+        assert_eq!(decision.verdict, Verdict::Hold);
+        assert!(decision
+            .reasons
+            .iter()
+            .any(|reason| reason.code == "similar_recent_invoice"));
+    }
+
+    #[test]
+    fn configurable_date_window_supports_subscription_cadence() {
+        let earlier = acme_invoice();
+        let invoice = Invoice {
+            number: "INV-0043".to_string(),
+            issued_day: 20_015,
+            ..earlier.clone()
+        };
+        let default_decision = evaluate(&invoice, &[], std::slice::from_ref(&earlier), &registry());
+        assert_eq!(default_decision.verdict, Verdict::Clear);
+
+        let subscription_policy = MatchPolicy {
+            date_window_days: SUBSCRIPTION_DATE_WINDOW_DAYS,
+            ..MatchPolicy::default()
+        };
+        let subscription_decision =
+            evaluate_with_policy(&invoice, &[], &[earlier], &registry(), &subscription_policy);
+        assert_eq!(subscription_decision.verdict, Verdict::Hold);
+        assert!(subscription_decision
+            .reasons
+            .iter()
+            .any(|reason| reason.code == "similar_recent_invoice"));
     }
 }

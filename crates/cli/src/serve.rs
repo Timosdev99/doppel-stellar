@@ -1,11 +1,12 @@
 use super::{
-    canonical_vendor_id, evaluate_invoice, fetch_status, invoke_approve, invoke_reject,
+    canonical_vendor_id, evaluate_invoice_with_policy, fetch_status, invoke_approve, invoke_reject,
     invoke_submit, load_history, load_pending, load_vendors, save_history, save_pending,
     status_name, write_json, InvoiceStatus, PendingEntry, PendingMap,
 };
 use anyhow::{anyhow, bail, Context, Result};
 use doppel_matcher::{
-    invoice_hash_hex, item_jaccard, normalize_number, Decision, Invoice, Reason, VendorRegistry,
+    invoice_hash_hex, item_similarity, normalize_number, Decision, Invoice, MatchPolicy, Reason,
+    VendorRegistry,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -44,6 +45,7 @@ pub struct ServeConfig {
     pub operator: String,
     pub approver: String,
     pub port: u16,
+    pub policy: MatchPolicy,
 }
 
 struct Server {
@@ -277,7 +279,13 @@ impl Server {
             .map(|(hash, entry)| {
                 let mut other_pending = pending.clone();
                 other_pending.remove(hash);
-                let decision = evaluate_invoice(&entry.invoice, &history, &other_pending, &vendors);
+                let decision = evaluate_invoice_with_policy(
+                    &entry.invoice,
+                    &history,
+                    &other_pending,
+                    &vendors,
+                    self.config.policy,
+                );
                 let other_invoices = pending_invoice_list(&other_pending);
                 let case_payload = build_check_payload(
                     &entry.invoice,
@@ -332,7 +340,13 @@ impl Server {
         let vendors = self.load_ui_vendors()?;
         let pending = load_pending(&self.config.pending_path)?;
         let pending_invoices = pending_invoice_list(&pending);
-        let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
+        let decision = evaluate_invoice_with_policy(
+            &invoice,
+            &history,
+            &pending,
+            &vendors,
+            self.config.policy,
+        );
         let payload =
             build_check_payload(&invoice, &decision, &history, &pending_invoices, &vendors);
         Ok(Response::json(200, payload))
@@ -343,7 +357,13 @@ impl Server {
         let mut history = load_history(&self.config.history_path)?;
         let vendors = self.load_ui_vendors()?;
         let mut pending = load_pending(&self.config.pending_path)?;
-        let decision = evaluate_invoice(&invoice, &history, &pending, &vendors);
+        let decision = evaluate_invoice_with_policy(
+            &invoice,
+            &history,
+            &pending,
+            &vendors,
+            self.config.policy,
+        );
         let pending_invoices = pending_invoice_list(&pending);
         let mut payload =
             build_check_payload(&invoice, &decision, &history, &pending_invoices, &vendors);
@@ -1055,7 +1075,7 @@ fn build_check_payload(
         }));
 
         if let Some((source, source_label, earlier)) = related {
-            let similarity = item_jaccard(&invoice.items, &earlier.items);
+            let similarity = item_similarity(&invoice.items, &earlier.items);
             comparisons.push(json!({
                 "source": source,
                 "source_label": source_label,
@@ -1113,11 +1133,19 @@ fn plain_reason(
         },
         "similar_recent_invoice" => match earlier {
             Some(earlier) => {
-                let overlap = (item_jaccard(&invoice.items, &earlier.items) * 100.0).round() as i64;
+                let overlap = (item_similarity(&invoice.items, &earlier.items) * 100.0).round() as i64;
                 let days = invoice.issued_day.abs_diff(earlier.issued_day);
+                let amount_text = if invoice.amount == earlier.amount {
+                    format!("same amount ({} stroops)", invoice.amount)
+                } else {
+                    format!(
+                        "amount {} stroops within tolerance of earlier amount {} stroops",
+                        invoice.amount, earlier.amount
+                    )
+                };
                 format!(
-                    "Looks like earlier invoice \"{}\" from \"{}\": same amount ({} stroops), about {}% overlapping line items, and issued only {} day(s) apart.",
-                    earlier.number, earlier.vendor, invoice.amount, overlap, days
+                    "Looks like earlier invoice \"{}\" from \"{}\": {}, about {}% overlapping line items, and issued only {} day(s) apart.",
+                    earlier.number, earlier.vendor, amount_text, overlap, days
                 )
             }
             None => "This invoice looks similar to an earlier invoice from the same vendor."
@@ -1359,19 +1387,35 @@ mod tests {
 
         let history = vec![dataset.history.clone()];
         let no_pending = PendingMap::new();
-        let clean_decision = evaluate_invoice(&dataset.clean, &history, &no_pending, &vendors);
+        let clean_decision = evaluate_invoice_with_policy(
+            &dataset.clean,
+            &history,
+            &no_pending,
+            &vendors,
+            MatchPolicy::default(),
+        );
         assert_eq!(clean_decision.verdict, doppel_matcher::Verdict::Clear);
 
-        let disguised_decision =
-            evaluate_invoice(&dataset.disguised, &history, &no_pending, &vendors);
+        let disguised_decision = evaluate_invoice_with_policy(
+            &dataset.disguised,
+            &history,
+            &no_pending,
+            &vendors,
+            MatchPolicy::default(),
+        );
         assert_eq!(disguised_decision.verdict, doppel_matcher::Verdict::Hold);
         assert!(disguised_decision
             .reasons
             .iter()
             .any(|reason| reason.code == "duplicate_number"));
 
-        let above_cap_decision =
-            evaluate_invoice(&dataset.above_cap, &history, &no_pending, &vendors);
+        let above_cap_decision = evaluate_invoice_with_policy(
+            &dataset.above_cap,
+            &history,
+            &no_pending,
+            &vendors,
+            MatchPolicy::default(),
+        );
         assert_eq!(above_cap_decision.verdict, doppel_matcher::Verdict::Clear);
 
         let mut pending = PendingMap::new();

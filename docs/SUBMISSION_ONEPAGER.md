@@ -42,24 +42,24 @@ Four components ship together:
 
 ## Proof: Real Testnet Transactions
 
-Every transaction below comes from the pinned Stellar Testnet verification run recorded in `README.md` (`2026-12-26`, Stellar CLI `30.1.0`). No simulated chain state. The contract is live and all transaction hashes resolve on Testnet Horizon.
+Every transaction below comes from the pinned Stellar Testnet verification run recorded in `README.md` (`2026-12-29`, Stellar CLI `30.1.0`). No simulated chain state. The contract is live and all transaction hashes resolve on Testnet Horizon.
 
-- **Escrow contract:** [`CAIPJNOQZYEMCCRTJO2AU6WEGRKEBIDUHP2ODUUUUTBIONXE2XNPYECR`](https://stellar.expert/explorer/testnet/contract/CAIPJNOQZYEMCCRTJO2AU6WEGRKEBIDUHP2ODUUUUTBIONXE2XNPYECR)
+- **Escrow contract:** [`CDGU5BBB6F5KGTH6ZBQZFAZONEE3I5A4YODSS2IX3C3DCRFHVEMHCTS3`](https://stellar.expert/explorer/testnet/contract/CDGU5BBB6F5KGTH6ZBQZFAZONEE3I5A4YODSS2IX3C3DCRFHVEMHCTS3)
 - **Native XLM SAC:** `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
 - **Wasm hash:** `2b6cb8e25ef3cb2205da404d4d7446527bd977b49a4ae5e40cd2f79c4dc48f88`
 
 | Action | What It Proves | Transaction |
 | --- | --- | --- |
-| Deploy escrow contract | Roles, token, and auto-pay cap initialized on-chain | [`f3e896bc…0a03c4`](https://stellar.expert/explorer/testnet/tx/f3e896bcffc6fdba433aa447baf98b83b2e4ed129cf041ad692dc82c200a03c4) |
-| Seed contract with 10 XLM | Contract funded for supplier settlement | [`388c0c81…83bd27`](https://stellar.expert/explorer/testnet/tx/388c0c8174f09fc2c38d06feceabe1bb7bec921fc0d2bd364d40eceac883bd27) |
-| Register `acme analytics` | Approver updates on-chain vendor wallet registry | [`37a8f0e6…1029b4`](https://stellar.expert/explorer/testnet/tx/37a8f0e612f977292768d4e3837776bd972ece75665bf5560bcb5ef0f71029b4) |
-| Register `northwind supply` | Second supplier wallet registered on-chain | [`f6841bc7…a96548`](https://stellar.expert/explorer/testnet/tx/f6841bc7428965f1440f8671ddf3ba8ec191187957778880378f4bacd0a96548) |
-| Clean Acme invoice paid | Clear invoice under cap settles automatically | [`ff686238…c7d166`](https://stellar.expert/explorer/testnet/tx/ff68623890a2d63e0556d1a2418dbf8b067a85be7d2162d0df5806b70bc7d166) |
-| Disguised duplicate held | Fuzzy matcher catches normalized duplicate; no funds move | [`f6ef85fc…9deef1`](https://stellar.expert/explorer/testnet/tx/f6ef85fcbaaf4051d29e5eec97068b55a1d02afb3a27725db09d1f15459deef1) |
-| Held duplicate rejected | Approver rejects held invoice; status becomes `Rejected` | [`6f410e82…36b785`](https://stellar.expert/explorer/testnet/tx/6f410e82f445de1e681527030d44884dac40b7dcaf4fa16377b5958bd036b785) |
-| Genuine Northwind invoice paid | Legitimate new invoice settles to registered wallet | [`3e2b042b…9845e6`](https://stellar.expert/explorer/testnet/tx/3e2b042baf74eb27eb981ce63e89622fae9b32a689937e702ff8549d398845e6) |
-| Above-cap invoice held | Contract enforces cap independently of matcher | [`0f054052…571623`](https://stellar.expert/explorer/testnet/tx/0f054052190af51cbf58f9b702ccf3607520841a5cb0fe4662888f904a571623) |
-| Above-cap invoice approved | Approver releases held payment; status becomes `Paid` | [`409fbce3…367980`](https://stellar.expert/explorer/testnet/tx/409fbce36113f84979603fec829b1efa6e9f0c9abf5c13ddc43deded6a367980) |
+| Deploy escrow contract | Roles, token, and auto-pay cap initialized on-chain | [`d2e0231e…3fe32a`](https://stellar.expert/explorer/testnet/tx/d2e0231e9b70224be220b983a62180157721cf999fe5155829ce7b5a6a3fe32a) |
+| Seed contract with 10 XLM | Contract funded for supplier settlement | [`a76ce0c1…3226b1`](https://stellar.expert/explorer/testnet/tx/a76ce0c1e6db4da97c535461e164baa7dafc638cfd9a99afb60e29d22e3226b1) |
+| Register `acme analytics` | Approver updates on-chain vendor wallet registry | [`25147f79…c780f7`](https://stellar.expert/explorer/testnet/tx/25147f79559b7d2db9f6b3030f3464de28b623354756338860293b73cac780f7) |
+| Register `northwind supply` | Second supplier wallet registered on-chain | [`ab448451…4235c4`](https://stellar.expert/explorer/testnet/tx/ab4484517bb2ca2e32d0ac2a48bf6843d4f8309f5e9af046353e6215e64235c4) |
+| Clean Acme invoice paid | Clear invoice under cap settles automatically | [`367e417f…105774`](https://stellar.expert/explorer/testnet/tx/367e417f7479737d0feb0f6cbef41a465511239c293deef061a6a521be105774) |
+| Disguised duplicate held | Fuzzy matcher catches normalized duplicate; no funds move | [`139c60ab…40dd48`](https://stellar.expert/explorer/testnet/tx/139c60ab0880fb7a0072787908cd1bbabc611e2805db7bfb0e6959886740dd48) |
+| Held duplicate rejected | Approver rejects held invoice; status becomes `Rejected` | [`ce67cdfe…b33aed`](https://stellar.expert/explorer/testnet/tx/ce67cdfeb6de8c1b50e421128470d18e43b1a9a584d2afff859de06774b33aed) |
+| Genuine Northwind invoice paid | Legitimate new invoice settles to registered wallet | [`7f3a2485…f9efe6`](https://stellar.expert/explorer/testnet/tx/7f3a2485561a27a6ce7519909dc45c7d2c53302af2538d87d06d0cf753f9efe6) |
+| Above-cap invoice held | Contract enforces cap independently of matcher | [`1a76edf5…4fe169`](https://stellar.expert/explorer/testnet/tx/1a76edf52ec24e82faea1551107b32002af09416382a93153e66d985704fe169) |
+| Above-cap invoice approved | Approver releases held payment; status becomes `Paid` | [`b2427851…7ea8eb`](https://stellar.expert/explorer/testnet/tx/b2427851003cd7b6e8ad8c4ba65f62c95fa5a96e6d8ad579e5342a404a7ea8eb) |
 
 The sequence is verifiable end to end: setup, vendor registration, automatic payment, hold on a disguised duplicate, rejection, a legitimate payment, a cap-triggered hold, and approval. `scripts/demo.sh` reproduces the full flow on a fresh contract and prints a final summary with balances and links.
 
@@ -84,7 +84,7 @@ The contract is the source of truth for final status. A rejected invoice is remo
 
 Vendor identity comes from the invoice vendor name, never from the payout wallet. Vendor names are lowercased, split on non-alphanumeric characters, stripped of trailing legal suffixes (`ltd`, `limited`, `inc`, `llc`, `plc`, `co`), and joined with single spaces. Resolution uses an exact normalized match first, then Jaro-Winkler similarity at `>= 0.90`.
 
-Invoice numbers are uppercased, stripped of non-alphanumerics, and have leading zeros removed from each digit run. Item descriptions are lowercased and normalized before Jaccard similarity is computed.
+Invoice numbers are uppercased, stripped of non-alphanumerics, and have leading zeros removed from each digit run. Item descriptions are lowercased and normalized; similarity is the maximum of item-set Jaccard and token-set Jaccard, so reordered or reworded line items still match deterministically without an LLM.
 
 An invoice is **`Hold`** if any rule fires:
 
@@ -93,9 +93,9 @@ An invoice is **`Hold`** if any rule fires:
 | `vendor_not_registered` | Vendor name cannot be resolved to a registered vendor ID |
 | `wallet_mismatch` | Resolved vendor’s invoice wallet differs from its registered wallet |
 | `duplicate_number` | Same vendor and normalized number as a paid or pending invoice |
-| `similar_recent_invoice` | Same vendor, equal amount, item Jaccard `>= 0.60`, and date gap `<= 14` days |
+| `similar_recent_invoice` | Same vendor, amount within tolerance, item similarity `>= 0.60`, and date gap within the configured window (default 14 days) |
 
-Both paid history and pending held invoices are scanned. `duplicate_number` takes precedence for a matched pair and suppresses the similarity check for that pair. A `Clear` verdict requires zero reasons. Every hold exposes its reason codes plus plain-language explanations and side-by-side field comparisons in the dashboard.
+Both paid history and pending held invoices are scanned. `duplicate_number` takes precedence for a matched pair and suppresses the similarity check for that pair. A `Clear` verdict requires zero reasons. Amount tolerance defaults to 100 bps (1%, capped at 100) and only contributes together with same vendor, similar items, and the date window. Policy is configurable per process with `DOPPEL_DATE_WINDOW_DAYS` (14 default, 35 for subscription cadence, 45 for monthly bills) and `DOPPEL_AMOUNT_TOLERANCE_BPS`; the source evaluation stays at 44/44 specifically because it does not globally raise the date window. Every hold exposes its reason codes plus plain-language explanations and side-by-side field comparisons in the dashboard.
 
 ### Canonical invoice hash
 
@@ -106,9 +106,10 @@ vendor:<byte-length>:<vendor-as-received>\n
 number:<byte-length>:<number-as-received>\n
 amount:<byte-length>:<amount-decimal-string>\n
 issued_day:<byte-length>:<issued-day-decimal-string>\n
+wallet:<byte-length>:<wallet-as-received>\n
 ```
 
-The framing avoids ambiguous concatenation, and hashing the unnormalized input means the contract outcome depends on exactly the invoice submitted. The hash implementation is shared by the matcher, CLI, and server.
+The framing avoids ambiguous concatenation, and hashing the unnormalized input means the contract outcome depends on exactly the invoice submitted. Inclusion of `wallet` prevents an attacker from occupying the genuine invoice hash with a fake payout wallet. The hash implementation is shared by the matcher, CLI, and server.
 
 ### Soroban escrow contract
 
@@ -202,7 +203,7 @@ An exact-hash baseline only catches identical invoices; it misses disguised numb
 | Local server | Rust standard library | Embedded HTML/CSS/JS, no JS framework |
 | Local state | JSON files | `vendors.json`, `history.json`, `pending.json` |
 | Settlement asset | Stellar Asset Contract | Native XLM SAC on Testnet; token-agnostic |
-| Tests | Rust test suites | 37 tests: 8 CLI/server, 13 contract, 16 matcher |
+| Tests | Rust test suites | 43 tests: 8 CLI/server, 14 contract, 21 matcher |
 
 ## Contract and Interface Conformance
 
@@ -232,11 +233,11 @@ The Overview is built for an accounts-payable operator rather than a blockchain 
 
 | Deliverable | Status |
 | --- | --- |
-| Escrow contract | Live on Stellar Testnet: `CAIPJNOQZYEMCCRTJO2AU6WEGRKEBIDUHP2ODUUUUTBIONXE2XNPYECR` |
+| Escrow contract | Live on Stellar Testnet: `CDGU5BBB6F5KGTH6ZBQZFAZONEE3I5A4YODSS2IX3C3DCRFHVEMHCTS3` |
 | Settlement asset | Native XLM SAC on Testnet: `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
 | Pinned verification run | 10 setup and outcome transactions linked in README and this brief |
-| Escrow contract tests | 13 passing tests |
-| Matcher tests | 16 passing tests |
+| Escrow contract tests | 14 passing tests |
+| Matcher tests | 21 passing tests |
 | CLI/server tests | 8 passing tests |
 | Synthetic evaluation | 44/44 accuracy vs 18/44 exact-hash baseline |
 | Local web dashboard | Embedded in `doppel serve`; dashboard-first UI with live API |
@@ -257,13 +258,13 @@ The Overview is built for an accounts-payable operator rather than a blockchain 
 ```text
 doppel-stellar/
 ├── crates/
-│   ├── matcher/               # normalization, rules, invoice hash, 16 tests
+│   ├── matcher/               # normalization, rules, policy, invoice hash, 21 tests
 │   └── cli/
 │       ├── src/main.rs        # check, pay, approve, reject, eval, serve
 │       ├── src/serve.rs       # local HTTP API, sample mode, Stellar calls
 │       └── src/serve.html     # embedded operations dashboard
 ├── contracts/
-│   └── escrow/                # Soroban escrow contract + 13 tests
+│   └── escrow/                # Soroban escrow contract + 14 tests
 ├── scripts/
 │   ├── check-prerequisites.sh # environment verification
 │   ├── deploy.sh              # build, deploy, seed, register vendors
